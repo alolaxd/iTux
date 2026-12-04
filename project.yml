@@ -30,7 +30,7 @@ targets:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: iTux
-        CFBundleShortVersionString: "0.3"
+        CFBundleShortVersionString: "0.3.1"
         CFBundleVersion: "1"
         UILaunchScreen: {}
         UIApplicationSceneManifest:
