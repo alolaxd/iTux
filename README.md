@@ -2,9 +2,9 @@
 
 <h1 align="center">iTux</h1>
 
-<p align="center">real linux on your iphone and ipad, no jailbreak</p>
+<p align="center">Real Linux on your iPhone and iPad, no jailbreak</p>
 
-itux runs a full fedora linux vm right on your device with qemu and jit from stikdebug, the end goal is a proper gaming setup with steam and real games running on it
+iTux runs a full fedora linux vm right on your device with qemu and jit from stikdebug, the end goal is a proper gaming setup with steam and real games running on it
 
 it's still early so here's where it actually is right now
 
@@ -13,11 +13,11 @@ it's still early so here's where it actually is right now
 - the desktop (labwc) with gpu acceleration through virgl works in my mac test runs but isn't in the app yet
 - steam isn't working yet, that's next
 
-## what you need
+## What you need
 
-- ipad 10th gen or newer, or iphone 13 or newer
+- ipad (10th generation) or newer (all M-series ipad airs and pros are supported), or iphone 13 or newer
 - a way to sideload, sidestore or altstore or sideloadly all work
-- stikdebug to turn on jit, the vm won't start without it
+- stikdebug to turn on jit
 - a few gb free to start, the disk only takes up space as fedora fills it
 
 ## installing
@@ -31,9 +31,9 @@ the login is `gamer` with the password `gamer`, change it with `passwd` once you
 
 if you already have the fedora minimal raw xz image you can drop it into the itux folder in the files app and it'll use that instead of downloading
 
-## building it yourself
+## Building it yourself
 
-you need a mac with xcode, and docker desktop if you want to build the guest image too
+you need a mac with xcode and docker desktop if you want to build the guest image too
 
 ```sh
 git clone --recursive https://github.com/alolaxd/iTux
@@ -46,7 +46,7 @@ Scripts/build-ipa.sh                     # the app itself
 
 ## credits
 
-itux stands on a lot of other people's work
+thank you to these people for making iTux possible
 
 - [qemu](https://www.qemu.org)
 - [utm](https://github.com/utmapp/UTM), the virglrenderer and libepoxy forks come from there
@@ -56,8 +56,8 @@ itux stands on a lot of other people's work
 - [fedora](https://fedoraproject.org)
 - the arm64 steam launcher is based on the one from [rocknix](https://github.com/ROCKNIX/distribution)
 
-itux isn't affiliated with apple, valve or fedora
+iTux isn't affiliated with apple, valve or fedora
 
 ## license
 
-gpl v2 or later, see [LICENSE](LICENSE)
+[gpl v2 or later](LICENSE)
