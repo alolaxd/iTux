@@ -1,0 +1,30 @@
+# GPU: Mesa VirGL (OpenGL) and Venus (Vulkan) for virtio-gpu
+mesa-dri-drivers
+mesa-vulkan-drivers
+vulkan-tools
+egl-utils
+glx-utils
+# Desktop: labwc (Wayland), panel, terminal, files, login without a greeter
+labwc
+waybar
+foot
+pcmanfm
+greetd
+xorg-x11-server-Xwayland
+swaybg
+fuzzel
+adwaita-icon-theme
+google-noto-sans-fonts
+google-noto-sans-mono-fonts
+fontawesome4-fonts
+fontawesome-6-free-fonts
+# Sound and network
+pipewire
+wireplumber
+pipewire-pulseaudio
+NetworkManager
+# Steam (ARM64 client is fetched from Valve on first start)
+unzip
+xz
+libvpx
+libnotify

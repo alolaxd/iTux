@@ -1,0 +1,11 @@
+[terminal]
+vt = 1
+
+[default_session]
+command = "agetty --autologin gamer --noclear - linux"
+user = "root"
+
+# Straight into the desktop, no login screen.
+[initial_session]
+command = "labwc"
+user = "gamer"

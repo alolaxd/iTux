@@ -1,0 +1,11 @@
+#!/bin/bash
+# Runs once, inside the image, while it is built.
+set -euo pipefail
+id gamer >/dev/null 2>&1 || useradd -m -G wheel,video,audio,input,render gamer
+echo gamer:gamer | chpasswd
+echo 'gamer ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/itux; chmod 440 /etc/sudoers.d/itux
+cp -an /etc/skel/.config /home/gamer/; chown -R gamer:gamer /home/gamer
+systemctl enable greetd.service
+systemctl set-default graphical.target
+systemctl disable initial-setup.service plymouth-start.service NetworkManager-wait-online.service 2>/dev/null || true
+systemctl mask initial-setup.service flatpak-add-fedora-repos.service 2>/dev/null || true
