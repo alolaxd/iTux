@@ -45,7 +45,7 @@ struct FedoraView: View {
         VStack(alignment: .leading, spacing: 16) {
             switch vm.state {
             case .noImage:
-                Text("\(FedoraImage.name) is downloaded from fedoraproject.org (723 MB) and needs about 4 GB of space.")
+                Text("\(FedoraImage.name) is downloaded from fedoraproject.org (723 MB). With the desktop it needs about 6 GB of space.")
                 Button("Download Fedora") { vm.download() }.buttonStyle(.borderedProminent)
                 if let file = vm.importable { Button("Use \(file.lastPathComponent)") { vm.importImage() }.buttonStyle(.bordered) }
             case .downloading:
@@ -58,7 +58,7 @@ struct FedoraView: View {
             case .ready:
                 if test.jit {
                     Button("Start Fedora") { vm.start() }.buttonStyle(.borderedProminent)
-                    Text("The first start takes a few minutes.").foregroundStyle(.secondary)
+                    Text("The first start installs the desktop from Fedora and takes 5 to 20 minutes. After that it starts in about a minute.").foregroundStyle(.secondary)
                 } else {
                     Text("JIT is off. Enable it for iTux in StikDebug.")
                     Button("Enable JIT") { enableJIT() }.buttonStyle(.borderedProminent)
