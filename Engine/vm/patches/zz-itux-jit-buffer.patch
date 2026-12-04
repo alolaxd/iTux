@@ -1,0 +1,99 @@
+--- a/disas/capstone.c	2025-05-26 11:33:13
++++ b/disas/capstone.c	2026-12-03 22:14:21
+@@ -219,7 +219,7 @@
+                 info->fprintf_func(info->stream,
+                                    "Disassembler disagrees with translator "
+                                    "over instruction decoding\n"
+-                                   "Please report this to qemu-devel@nongnu.org\n");
++                                   "Please report this to the QEMU developers\n");
+             }
+             break;
+ 
+@@ -256,7 +256,7 @@
+     if (size != 0) {
+         info->fprintf_func(info->stream,
+             "Disassembler disagrees with TCG over instruction encoding\n"
+-            "Please report this to qemu-devel@nongnu.org\n");
++            "Please report this to the QEMU developers\n");
+     }
+ 
+     cs_close(&handle);
+--- a/disas/disas-target.c	2025-05-26 11:33:13
++++ b/disas/disas-target.c	2026-12-03 22:14:21
+@@ -53,7 +53,7 @@
+             fprintf(out,
+                     "Disassembler disagrees with translator over instruction "
+                     "decoding\n"
+-                    "Please report this to qemu-devel@nongnu.org\n");
++                    "Please report this to the QEMU developers\n");
+             break;
+         }
+     }
+--- a/include/qemu-ios-api.h	2026-12-03 22:17:12
++++ b/include/qemu-ios-api.h	2026-12-03 21:53:15
+@@ -67,6 +67,9 @@
+ /* ---- JIT (util/ios-jit.c) -------------------------------------------------
+  * iOS 26+ on TXM devices (A15+) requires the attached debugger to prepare
+  * executable regions (StikDebug universal.js: brk #0xf00d, x16 = command). */
++/* iTux: code buffer owned by the host app (RX mapping plus its RW alias). Call before qemu_ios_main(). */
++QEMU_IOS_EXPORT void qemu_ios_jit_set_buffer(void *rx, void *rw, size_t size);
++int qemu_ios_jit_get_buffer(void **rx, void **rw, size_t *size);
+ QEMU_IOS_EXPORT int qemu_ios_jit_debugged(void);         /* CS_DEBUGGED set */
+ QEMU_IOS_EXPORT int qemu_ios_jit_is_ios26(void);
+ QEMU_IOS_EXPORT int qemu_ios_jit_device_has_txm(void);   /* iOS 26+ with TXM */
+--- a/tcg/region.c	2026-12-03 22:17:12
++++ b/tcg/region.c	2026-12-03 21:53:15
+@@ -680,6 +680,15 @@
+  */
+ static int alloc_code_gen_buffer_splitwx_ios26(size_t size, Error **errp)
+ {
++    /* iTux: the app's JIT pool, prepared before the debugger detached. */
++    void *app_rx, *app_rw;
++    size_t app_size;
++    if (qemu_ios_jit_get_buffer(&app_rx, &app_rw, &app_size)) {
++        region.start_aligned = app_rw;
++        region.total_size = app_size;
++        tcg_splitwx_diff = (uintptr_t)app_rx - (uintptr_t)app_rw;
++        return PROT_READ | PROT_WRITE;
++    }
+     char msg[160];
+     void *rx = mmap(NULL, size, PROT_READ | PROT_EXEC, MAP_PRIVATE | MAP_ANON, -1, 0);
+ 
+@@ -727,7 +736,7 @@
+ {
+ #ifndef CONFIG_TCG_INTERPRETER
+ # if defined(CONFIG_DARWIN) && TARGET_OS_IPHONE
+-    if (qemu_ios_jit_is_ios26()) {
++    if (qemu_ios_jit_is_ios26() || qemu_ios_jit_get_buffer(NULL, NULL, NULL)) {
+         return alloc_code_gen_buffer_splitwx_ios26(size, errp);
+     }
+     /* Before iOS 26, CS_DEBUGGED alone allows an RW buffer with an RX alias. */
+--- a/util/ios-jit.c	2026-12-03 22:17:12
++++ b/util/ios-jit.c	2026-12-03 21:53:15
+@@ -24,6 +24,26 @@
+ #include <TargetConditionals.h>
+ #endif
+ 
++static void *app_rx, *app_rw;
++static size_t app_size;
++
++void qemu_ios_jit_set_buffer(void *rx, void *rw, size_t size)
++{
++    app_rx = rx;
++    app_rw = rw;
++    app_size = size;
++}
++
++int qemu_ios_jit_get_buffer(void **rx, void **rw, size_t *size)
++{
++    if (app_rx && rx) {
++        *rx = app_rx;
++        *rw = app_rw;
++        *size = app_size;
++    }
++    return app_rx != NULL;
++}
++
+ #if defined(__APPLE__) && TARGET_OS_IPHONE
+ #include <os/log.h>
+ #include <signal.h>
