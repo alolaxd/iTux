@@ -8,9 +8,9 @@ iTux runs a full fedora linux vm right on your device with qemu and jit from sti
 
 it's still early so here's where it actually is right now
 
-- fedora 45 boots in the app and you get a real shell with internet and sudo
+- fedora 45 boots in the app with internet and sudo
 - the x86 engine (fex, wine and dxmt) passes all its tests on ipad
-- the desktop (labwc) with gpu acceleration through virgl works in my mac test runs but isn't in the app yet
+- on the first start fedora sets up a desktop (labwc) with gpu acceleration through virgl, everything comes straight from fedora
 - steam isn't working yet, that's next
 
 ## What you need
@@ -25,7 +25,7 @@ it's still early so here's where it actually is right now
 1) grab the ipa from [releases](https://github.com/alolaxd/iTux/releases/latest) and sideload it
 2) open itux and turn on jit with stikdebug
 3) tap download, fedora downloads inside the app itself straight from fedora's servers, it checks and unpacks it for you so there's nothing else to grab
-4) hit start
+4) hit start, the first start sets up the desktop and takes 5 to 20 minutes, after that it's about a minute
 
 the login is `gamer` with the password `gamer`, change it with `passwd` once you're in
 
