@@ -9,6 +9,13 @@ labwc
 waybar
 foot
 pcmanfm
+mousepad
+pavucontrol
+labwc-menu-generator
+wlogout
+xdg-desktop-portal-wlr
+xdg-desktop-portal-gtk
+xdg-utils
 greetd
 xorg-x11-server-Xwayland
 swaybg
@@ -30,3 +37,9 @@ unzip
 xz
 libvpx
 libnotify
+# Gaming: FEX runs x86 programs on ARM, Steam brings Proton and its own runtime
+fex-emu
+fex-emu-thunks
+gamemode
+mangohud
+zenity

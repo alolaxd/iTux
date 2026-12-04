@@ -1,3 +1,2 @@
-waybar >/dev/null 2>&1 &
 swaybg -c '#2b3a42' >/dev/null 2>&1 &
-foot >/dev/null 2>&1 &
+waybar >/dev/null 2>&1 &

@@ -1,0 +1,11 @@
+* { font-family: "Noto Sans", "FontAwesome"; font-size: 13px; border: none; border-radius: 0; min-height: 0; }
+window#waybar { background: #1d2226; color: #e4e7e9; }
+#custom-apps, #custom-steam, #custom-files, #custom-terminal, #clock,
+#pulseaudio, #network, #cpu, #memory, #custom-power { padding: 0 11px; }
+#custom-apps:hover, #custom-steam:hover, #custom-files:hover, #custom-terminal:hover,
+#pulseaudio:hover, #custom-power:hover { background: #2e353a; }
+#custom-steam { color: #9fc6ea; }
+#taskbar button { padding: 0 6px; color: #e4e7e9; }
+#taskbar button.active { background: #2e353a; }
+#cpu, #memory { color: #aab3b9; }
+#clock { font-weight: 600; }

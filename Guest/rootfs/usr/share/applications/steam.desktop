@@ -2,8 +2,8 @@
 Name=Steam
 Comment=Valve's Steam client (ARM64)
 Exec=steam %U
-Icon=steam
+Icon=applications-games
 Terminal=false
 Type=Application
-Categories=Network;FileTransfer;Game;
+Categories=Game;
 MimeType=x-scheme-handler/steam;x-scheme-handler/steamlink;

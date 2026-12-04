@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<labwc_config>
+  <theme>
+    <cornerRadius>6</cornerRadius>
+    <font place=""><name>Noto Sans</name><size>10</size></font>
+  </theme>
+  <keyboard>
+    <default/>
+    <keybind key="W-space"><action name="Execute" command="fuzzel"/></keybind>
+    <keybind key="W-Return"><action name="Execute" command="foot"/></keybind>
+    <keybind key="W-e"><action name="Execute" command="pcmanfm"/></keybind>
+    <keybind key="W-s"><action name="Execute" command="steam"/></keybind>
+  </keyboard>
+  <mouse><default/></mouse>
+</labwc_config>

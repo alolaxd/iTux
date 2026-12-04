@@ -1,11 +1,14 @@
 #!/bin/bash
-# Runs once inside the guest: from Guest/build-image.sh, or from itux-setup on first boot.
+# Runs inside the guest: from Guest/build-image.sh, or from itux-setup on first boot and on updates.
 set -euo pipefail
-id gamer >/dev/null 2>&1 || useradd -m gamer
+id gamer >/dev/null 2>&1 || { useradd -m gamer; echo gamer:gamer | chpasswd 2>/dev/null; }
 usermod -aG wheel,video,audio,input,render gamer
-echo gamer:gamer | chpasswd
 echo 'gamer ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/itux; chmod 440 /etc/sudoers.d/itux
-cp -an /etc/skel/.config /home/gamer/; chown -R gamer:gamer /home/gamer
+# iTux's desktop settings are replaced on every update, the terminal settings only if missing.
+mkdir -p /home/gamer/.config
+for d in labwc waybar fuzzel; do rm -rf "/home/gamer/.config/$d"; cp -a "/etc/skel/.config/$d" /home/gamer/.config/; done
+[ -e /home/gamer/.config/foot ] || cp -a /etc/skel/.config/foot /home/gamer/.config/
+chown -R gamer:gamer /home/gamer/.config
 systemctl enable greetd.service
 systemctl set-default graphical.target
 # On a running system (first-boot setup) initial-setup may already be queued: masking it then shows a failure,

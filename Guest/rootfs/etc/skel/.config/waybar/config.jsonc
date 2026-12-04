@@ -1,0 +1,21 @@
+{
+  "layer": "top",
+  "position": "top",
+  "height": 32,
+  "spacing": 0,
+  "modules-left": ["custom/apps", "custom/steam", "custom/files", "custom/terminal", "wlr/taskbar"],
+  "modules-center": ["clock"],
+  "modules-right": ["pulseaudio", "network", "cpu", "memory", "custom/power"],
+
+  "custom/apps":     { "format": "  Apps", "on-click": "fuzzel", "tooltip": false },
+  "custom/steam":    { "format": "  Steam", "on-click": "steam", "tooltip": false },
+  "custom/files":    { "format": "", "on-click": "pcmanfm", "tooltip-format": "Files" },
+  "custom/terminal": { "format": "", "on-click": "foot", "tooltip-format": "Terminal" },
+  "wlr/taskbar":     { "format": "{icon}", "icon-size": 18, "on-click": "activate", "on-click-middle": "close", "tooltip-format": "{title}" },
+  "clock":           { "format": "{:%a %d %b  %H:%M}", "tooltip": false },
+  "pulseaudio":      { "format": "{icon}  {volume}%", "format-muted": "  muted", "format-icons": { "default": ["", "", ""] }, "on-click": "pavucontrol" },
+  "network":         { "format-ethernet": "", "format-wifi": "", "format-disconnected": "offline", "tooltip-format": "{ipaddr}" },
+  "cpu":             { "format": "cpu {usage}%", "interval": 3 },
+  "memory":          { "format": "ram {used:0.1f}G", "interval": 5 },
+  "custom/power":    { "format": "", "on-click": "wlogout -b 4", "tooltip-format": "Power" }
+}
