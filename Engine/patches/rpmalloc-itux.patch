@@ -1,0 +1,18 @@
+diff --git a/rpmalloc/rpmalloc.c b/rpmalloc/rpmalloc.c
+index a697ae9..007f002 100644
+--- a/rpmalloc/rpmalloc.c
++++ b/rpmalloc/rpmalloc.c
+@@ -181,11 +181,11 @@ madvise(caddr_t, size_t, int);
+ #define MEDIUM_PAGE_SIZE_SHIFT 22
+ #define MEDIUM_PAGE_SIZE (1 << MEDIUM_PAGE_SIZE_SHIFT)
+ #define MEDIUM_PAGE_MASK (~((uintptr_t)MEDIUM_PAGE_SIZE - 1))
+-#define LARGE_PAGE_SIZE_SHIFT 26
++#define LARGE_PAGE_SIZE_SHIFT 24
+ #define LARGE_PAGE_SIZE (1 << LARGE_PAGE_SIZE_SHIFT)
+ #define LARGE_PAGE_MASK (~((uintptr_t)LARGE_PAGE_SIZE - 1))
+ 
+-#define SPAN_SIZE (256 * 1024 * 1024)
++#define SPAN_SIZE (16 * 1024 * 1024)
+ #define SPAN_MASK (~((uintptr_t)(SPAN_SIZE - 1)))
+ 
+ ////////////

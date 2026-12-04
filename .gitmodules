@@ -1,0 +1,3 @@
+[submodule "Engine/FEX"]
+	path = Engine/FEX
+	url = https://github.com/FEX-Emu/FEX.git

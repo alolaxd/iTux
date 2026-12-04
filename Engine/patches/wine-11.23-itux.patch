@@ -1,0 +1,1788 @@
+diff --git a/configure b/configure
+index 2e2be05..c187a09 100755
+--- a/configure
++++ b/configure
+@@ -12425,16 +12425,16 @@ case $host_os in
+       aarch64)
+         wine_use_preloader=no
+         WINELOADER_PROGRAMS="wine.app"
+-        as_fn_append WINELOADER_LDFLAGS " -Wl,-segalign,0x4000,-pagezero_size,0x200000000"
++        as_fn_append WINELOADER_LDFLAGS " "
+         as_fn_append WINELOADER_LDFLAGS " -Wl,-no_fixup_chains"
+-        { printf '%s\n' "$as_me:${as_lineno-$LINENO}: checking whether the compiler supports -Wl,-x86_64_layout_emulation" >&5
+-printf %s "checking whether the compiler supports -Wl,-x86_64_layout_emulation... " >&6; }
++        { printf '%s\n' "$as_me:${as_lineno-$LINENO}: checking whether the compiler supports -Wl,-dead_strip_dylibs" >&5
++printf %s "checking whether the compiler supports -Wl,-dead_strip_dylibs... " >&6; }
+ if test ${ac_cv_cflags__Wl__x86_64_layout_emulation+y}
+ then :
+   printf %s "(cached) " >&6
+ else case e in #(
+   e) ac_wine_try_cflags_saved=$CFLAGS
+-CFLAGS="$CFLAGS -Wl,-x86_64_layout_emulation"
++CFLAGS="$CFLAGS -Wl,-dead_strip_dylibs"
+ cat confdefs.h - <<_ACEOF >conftest.$ac_ext
+ /* end confdefs.h.  */
+ int main(int argc, char **argv) { return 0; }
+@@ -12455,7 +12455,7 @@ fi
+ printf '%s\n' "$ac_cv_cflags__Wl__x86_64_layout_emulation" >&6; }
+ if test "x$ac_cv_cflags__Wl__x86_64_layout_emulation" = xyes
+ then :
+-  as_fn_append WINELOADER_LDFLAGS " -Wl,-x86_64_layout_emulation"
++  as_fn_append WINELOADER_LDFLAGS " -Wl,-dead_strip_dylibs"
+ fi
+         if ${PROVISIONING_PROFILE:+false} :
+ then :
+diff --git a/configure.ac b/configure.ac
+index 6f05453..4527efb 100644
+--- a/configure.ac
++++ b/configure.ac
+@@ -996,9 +996,9 @@ case $host_os in
+       aarch64)
+         wine_use_preloader=no
+         WINELOADER_PROGRAMS="wine.app"
+-        AS_VAR_APPEND([WINELOADER_LDFLAGS],[" -Wl,-segalign,0x4000,-pagezero_size,0x200000000"])
++        AS_VAR_APPEND([WINELOADER_LDFLAGS],[" "])
+         AS_VAR_APPEND([WINELOADER_LDFLAGS],[" -Wl,-no_fixup_chains"])
+-        WINE_TRY_CFLAGS([-Wl,-x86_64_layout_emulation],[AS_VAR_APPEND([WINELOADER_LDFLAGS],[" -Wl,-x86_64_layout_emulation"])])
++        WINE_TRY_CFLAGS([-Wl,-dead_strip_dylibs],[AS_VAR_APPEND([WINELOADER_LDFLAGS],[" -Wl,-dead_strip_dylibs"])])
+         AS_VAR_IF([PROVISIONING_PROFILE],[],[WINE_WARNING([No provisioning profile supplied; Wine will crash on launch on an unmodified macOS system.])])
+         AC_PATH_PROG([CODESIGN],[codesign])
+         CODESIGN_IDENTITY=${CODESIGN_IDENTITY:-"-"}
+diff --git a/dlls/kernel32/process.c b/dlls/kernel32/process.c
+index 9bbb18d..b95e717 100644
+--- a/dlls/kernel32/process.c
++++ b/dlls/kernel32/process.c
+@@ -39,7 +39,11 @@
+ 
+ WINE_DEFAULT_DEBUG_CHANNEL(process);
+ 
++#if defined(__aarch64__) || defined(__arm64ec__)
++#define user_shared_data ((struct _KUSER_SHARED_DATA *)NtCurrentTeb()->Peb->SharedData)
++#else
+ static const struct _KUSER_SHARED_DATA *user_shared_data = (struct _KUSER_SHARED_DATA *)0x7ffe0000;
++#endif
+ 
+ typedef struct
+ {
+diff --git a/dlls/kernel32/sync.c b/dlls/kernel32/sync.c
+index f3ca404..cd53124 100644
+--- a/dlls/kernel32/sync.c
++++ b/dlls/kernel32/sync.c
+@@ -42,7 +42,11 @@
+ 
+ WINE_DEFAULT_DEBUG_CHANNEL(sync);
+ 
++#if defined(__aarch64__) || defined(__arm64ec__)
++#define user_shared_data ((struct _KUSER_SHARED_DATA *)NtCurrentTeb()->Peb->SharedData)
++#else
+ static const struct _KUSER_SHARED_DATA *user_shared_data = (struct _KUSER_SHARED_DATA *)0x7ffe0000;
++#endif
+ 
+ 
+ static void get_create_object_attributes( OBJECT_ATTRIBUTES *attr, UNICODE_STRING *nameW,
+diff --git a/dlls/kernelbase/memory.c b/dlls/kernelbase/memory.c
+index 2ce2dca..9bd81a7 100644
+--- a/dlls/kernelbase/memory.c
++++ b/dlls/kernelbase/memory.c
+@@ -40,7 +40,11 @@ WINE_DEFAULT_DEBUG_CHANNEL(heap);
+ WINE_DECLARE_DEBUG_CHANNEL(virtual);
+ WINE_DECLARE_DEBUG_CHANNEL(globalmem);
+ 
++#if defined(__aarch64__) || defined(__arm64ec__)
++#define user_shared_data ((struct _KUSER_SHARED_DATA *)NtCurrentTeb()->Peb->SharedData)
++#else
+ static const struct _KUSER_SHARED_DATA *user_shared_data = (struct _KUSER_SHARED_DATA *)0x7ffe0000;
++#endif
+ 
+ static CRITICAL_SECTION memstatus_section;
+ static CRITICAL_SECTION_DEBUG critsect_debug =
+diff --git a/dlls/kernelbase/sync.c b/dlls/kernelbase/sync.c
+index 94f846e..dfa1418 100644
+--- a/dlls/kernelbase/sync.c
++++ b/dlls/kernelbase/sync.c
+@@ -39,7 +39,11 @@
+ 
+ WINE_DEFAULT_DEBUG_CHANNEL(sync);
+ 
++#if defined(__aarch64__) || defined(__arm64ec__)
++#define user_shared_data ((struct _KUSER_SHARED_DATA *)NtCurrentTeb()->Peb->SharedData)
++#else
+ static const struct _KUSER_SHARED_DATA *user_shared_data = (struct _KUSER_SHARED_DATA *)0x7ffe0000;
++#endif
+ 
+ /* check if current version is NT or Win95 */
+ static inline BOOL is_version_nt(void)
+diff --git a/dlls/ntdll/ntdll_misc.h b/dlls/ntdll/ntdll_misc.h
+index 2bf3cfa..1c600e1 100644
+--- a/dlls/ntdll/ntdll_misc.h
++++ b/dlls/ntdll/ntdll_misc.h
+@@ -98,7 +98,11 @@ extern const WCHAR windows_dir[];
+ 
+ extern void (FASTCALL *pBaseThreadInitThunk)(DWORD,LPTHREAD_START_ROUTINE,void *);
+ 
++#if defined(__aarch64__) || defined(__arm64ec__)
++#define user_shared_data ((struct _KUSER_SHARED_DATA *)NtCurrentTeb()->Peb->SharedData)
++#else
+ extern struct _KUSER_SHARED_DATA *user_shared_data;
++#endif
+ 
+ #ifdef _WIN64
+ static inline TEB64 *NtCurrentTeb64(void) { return NULL; }
+diff --git a/dlls/ntdll/signal_arm64.c b/dlls/ntdll/signal_arm64.c
+index e560718..7447487 100644
+--- a/dlls/ntdll/signal_arm64.c
++++ b/dlls/ntdll/signal_arm64.c
+@@ -69,7 +69,7 @@ __ASM_GLOBAL_FUNC( RtlCaptureContext,
+                     "stp x11, x12, [x0, #0x60]\n\t"  /* context->X11,X12 */
+                     "stp x13, x14, [x0, #0x70]\n\t"  /* context->X13,X14 */
+                     "stp x15, x16, [x0, #0x80]\n\t"  /* context->X15,X16 */
+-                    "stp x17, x18, [x0, #0x90]\n\t"  /* context->X17,X18 */
++                    "stp x17, xzr, [x0, #0x90]\n\t"  /* context->X17,X18 */
+                     "stp x19, x20, [x0, #0xa0]\n\t"  /* context->X19,X20 */
+                     "stp x21, x22, [x0, #0xb0]\n\t"  /* context->X21,X22 */
+                     "stp x23, x24, [x0, #0xc0]\n\t"  /* context->X23,X24 */
+@@ -363,7 +363,10 @@ __ASM_GLOBAL_FUNC( KiUserCallbackDispatcher,
+                    ".seh_handler user_callback_handler, @except\n\t"
+                    "ldr x0, [sp]\n\t"             /* args */
+                    "ldp w1, w2, [sp, #0x08]\n\t"  /* len, id */
+-                   "ldr x3, [x18, 0x60]\n\t"      /* peb */
++                   "mrs x3, tpidrro_el0\n\t"
++                   "and x3, x3, #0xfffffffffffffff8\n\t"
++                   "ldr x3, [x3, #4000]\n\t"  /* TEB, TSD slot 500 */
++                   "ldr x3, [x3, #0x60]\n\t"      /* peb */
+                    "ldr x3, [x3, 0x58]\n\t"       /* peb->KernelCallbackTable */
+                    "ldr x15, [x3, x2, lsl #3]\n\t"
+                    "blr x15\n\t"
+@@ -764,7 +767,10 @@ __ASM_GLOBAL_FUNC( RtlRaiseException,
+                    "ldr w2, [x1]\n\t"            /* context->ContextFlags */
+                    "orr w2, w2, #0x20000000\n\t" /* CONTEXT_UNWOUND_TO_CALL */
+                    "str w2, [x1]\n\t"
+-                   "ldr x3, [x18, #0x60]\n\t"    /* peb */
++                   "mrs x3, tpidrro_el0\n\t"
++                   "and x3, x3, #0xfffffffffffffff8\n\t"
++                   "ldr x3, [x3, #4000]\n\t"  /* TEB, TSD slot 500 */
++                   "ldr x3, [x3, #0x60]\n\t"    /* peb */
+                    "ldrb w2, [x3, #2]\n\t"       /* peb->BeingDebugged */
+                    "cbnz w2, 1f\n\t"
+                    "bl dispatch_exception\n"
+@@ -868,7 +874,10 @@ __ASM_GLOBAL_FUNC( DbgUiRemoteBreakin,
+                    ".seh_save_fplr_x 16\n\t"
+                    ".seh_endprologue\n\t"
+                    ".seh_handler DbgUiRemoteBreakin_handler, @except\n\t"
+-                   "ldr x0, [x18, #0x60]\n\t"       /* NtCurrentTeb()->Peb */
++                   "mrs x0, tpidrro_el0\n\t"
++                   "and x0, x0, #0xfffffffffffffff8\n\t"
++                   "ldr x0, [x0, #4000]\n\t"  /* TEB, TSD slot 500 */
++                   "ldr x0, [x0, #0x60]\n\t"       /* NtCurrentTeb()->Peb */
+                    "ldrb w0, [x0, 0x02]\n\t"        /* peb->BeingDebugged */
+                    "cbz w0, 1f\n\t"
+                    "bl DbgBreakPoint\n"
+diff --git a/dlls/ntdll/signal_arm64ec.c b/dlls/ntdll/signal_arm64ec.c
+index bde0a44..9ae1270 100644
+--- a/dlls/ntdll/signal_arm64ec.c
++++ b/dlls/ntdll/signal_arm64ec.c
+@@ -1426,7 +1426,10 @@ __ASM_GLOBAL_FUNC( "#KiUserCallbackDispatcher",
+                    ".seh_handler user_callback_handler, @except\n\t"
+                    "ldr x0, [sp]\n\t"             /* args */
+                    "ldp w1, w2, [sp, #0x08]\n\t"  /* len, id */
+-                   "ldr x3, [x18, 0x60]\n\t"      /* peb */
++                   "mrs x3, tpidrro_el0\n\t"
++                   "and x3, x3, #0xfffffffffffffff8\n\t"
++                   "ldr x3, [x3, #4000]\n\t"  /* TEB, TSD slot 500 */
++                   "ldr x3, [x3, #0x60]\n\t"      /* peb */
+                    "ldr x3, [x3, 0x58]\n\t"       /* peb->KernelCallbackTable */
+                    "ldr x15, [x3, x2, lsl #3]\n\t"
+                    "blr x15\n\t"
+@@ -1955,7 +1958,10 @@ static void __attribute__((naked)) arm64x_check_call(void)
+     asm( ".seh_proc \"#arm64x_check_call\"\n\t"
+          ".seh_endprologue\n\t"
+          /* check for EC code */
+-         "ldr x16, [x18, #0x60]\n\t"        /* peb */
++         "mrs x16, tpidrro_el0\n\t"
++                   "and x16, x16, #0xfffffffffffffff8\n\t"
++                   "ldr x16, [x16, #4000]\n\t"  /* TEB, TSD slot 500 */
++                   "ldr x16, [x16, #0x60]\n\t"        /* peb */
+          "lsr x17, x11, #18\n\t"            /* dest / page_size / 64 */
+          "ldr x16, [x16, #0x368]\n\t"       /* peb->EcCodeBitMap */
+          "lsr x9, x11, #12\n\t"             /* dest / page_size */
+@@ -2115,7 +2121,10 @@ void __attribute((naked)) RtlRaiseException( EXCEPTION_RECORD *rec )
+          "add x1, sp, #0x20\n\t"       /* context pointer */
+          "ldr x2, [x1, #0xf8]\n\t"     /* ctx->Rip */
+          "str x2, [x0, #0x10]\n\t"     /* rec->ExceptionAddress */
+-         "ldr x3, [x18, #0x60]\n\t"    /* peb */
++         "mrs x3, tpidrro_el0\n\t"
++                   "and x3, x3, #0xfffffffffffffff8\n\t"
++                   "ldr x3, [x3, #4000]\n\t"  /* TEB, TSD slot 500 */
++                   "ldr x3, [x3, #0x60]\n\t"    /* peb */
+          "ldrb w2, [x3, #2]\n\t"       /* peb->BeingDebugged */
+          "cbnz w2, 1f\n\t"
+          "bl \"#dispatch_exception\"\n"
+@@ -2219,7 +2228,10 @@ void __attribute__((naked)) DbgUiRemoteBreakin( void *arg )
+          ".seh_save_fplr_x 16\n\t"
+          ".seh_endprologue\n\t"
+          ".seh_handler DbgUiRemoteBreakin_handler, @except\n\t"
+-         "ldr x0, [x18, #0x60]\n\t"  /* NtCurrentTeb()->Peb */
++         "mrs x0, tpidrro_el0\n\t"
++                   "and x0, x0, #0xfffffffffffffff8\n\t"
++                   "ldr x0, [x0, #4000]\n\t"  /* TEB, TSD slot 500 */
++                   "ldr x0, [x0, #0x60]\n\t"  /* NtCurrentTeb()->Peb */
+          "ldrb w0, [x0, 0x02]\n\t"   /* peb->BeingDebugged */
+          "cbz w0, 1f\n\t"
+          "bl \"#DbgBreakPoint\"\n"
+diff --git a/dlls/ntdll/thread.c b/dlls/ntdll/thread.c
+index 1c25c8f..6cc8535 100644
+--- a/dlls/ntdll/thread.c
++++ b/dlls/ntdll/thread.c
+@@ -35,7 +35,9 @@ WINE_DECLARE_DEBUG_CHANNEL(relay);
+ WINE_DECLARE_DEBUG_CHANNEL(pid);
+ WINE_DECLARE_DEBUG_CHANNEL(timestamp);
+ 
++#ifndef user_shared_data
+ struct _KUSER_SHARED_DATA *user_shared_data = (void *)0x7ffe0000;
++#endif
+ 
+ struct debug_info
+ {
+diff --git a/dlls/ntdll/unix/debug.c b/dlls/ntdll/unix/debug.c
+index 53516b9..919257a 100644
+--- a/dlls/ntdll/unix/debug.c
++++ b/dlls/ntdll/unix/debug.c
+@@ -39,6 +39,10 @@
+ #include "winnt.h"
+ #include "winternl.h"
+ #include "unix_private.h"
++
++#ifdef WINE_INPROC
++#define exit(status) inproc_exit(status)
++#endif
+ #include "wine/debug.h"
+ 
+ WINE_DECLARE_DEBUG_CHANNEL(pid);
+diff --git a/dlls/ntdll/unix/env.c b/dlls/ntdll/unix/env.c
+index 78de98f..2ce3a9d 100644
+--- a/dlls/ntdll/unix/env.c
++++ b/dlls/ntdll/unix/env.c
+@@ -58,6 +58,10 @@
+ #include "wine/condrv.h"
+ #include "wine/debug.h"
+ #include "unix_private.h"
++
++#ifdef WINE_INPROC
++#define exit(status) inproc_exit(status)
++#endif
+ #include "locale_private.h"
+ #include "error.h"
+ 
+diff --git a/dlls/ntdll/unix/loader.c b/dlls/ntdll/unix/loader.c
+index b981480..59be7e3 100644
+--- a/dlls/ntdll/unix/loader.c
++++ b/dlls/ntdll/unix/loader.c
+@@ -86,6 +86,10 @@
+ #include "winioctl.h"
+ #include "winternl.h"
+ #include "unix_private.h"
++
++#ifdef WINE_INPROC
++#define exit(status) inproc_exit(status)
++#endif
+ #include "wine/list.h"
+ #include "wine/debug.h"
+ 
+@@ -256,6 +260,8 @@ static int build_path_and_exec( pid_t *pid, const char *dir, const char *name, c
+ }
+ 
+ 
++DECLSPEC_EXPORT void __wine_main( int argc, char *argv[] );
++
+ static const char *get_so_dir( WORD machine )
+ {
+     switch (machine)
+@@ -384,6 +390,15 @@ static void init_paths(void)
+ {
+     Dl_info info;
+ 
++#ifdef WINE_INPROC
++    if (inproc->root)
++    {
++        build_dir = strdup( inproc->root );
++        ntdll_dir = build_path( build_dir, "dlls/ntdll" );
++        wineloader = build_path( build_dir, "loader/wine" );
++        goto done;
++    }
++#endif
+     if (!dladdr( init_paths, &info ) || !(ntdll_dir = realpath_dirname( info.dli_fname )))
+         fatal_error( "cannot get path to ntdll.so\n" );
+ 
+@@ -408,6 +423,9 @@ static void init_paths(void)
+ #endif
+     }
+ 
++#ifdef WINE_INPROC
++done:
++#endif
+     set_dll_path();
+     set_system_dll_path();
+     set_home_dir();
+@@ -463,7 +481,6 @@ static void preloader_exec( char **argv )
+     posix_spawnattr_t attr;
+     posix_spawnattr_init( &attr );
+     posix_spawnattr_setflags( &attr, POSIX_SPAWN_SETEXEC );
+-    posix_spawnattr_set_4k_page_size_np( &attr );
+     posix_spawn( NULL, argv[1], NULL, &attr, argv + 1, *_NSGetEnviron() );
+     posix_spawnattr_destroy( &attr );
+ #endif
+@@ -546,12 +563,54 @@ static int exec_wineserver( pid_t *pid, char **argv )
+  *
+  * Start a new wine server.
+  */
++#ifdef WINE_INPROC
++const struct wine_inproc *inproc;
++
++void *inproc_dlopen( const char *path, int mode )
++{
++    const char *name = strrchr( path, '/' ), *ext;
++    char *file;
++    void *handle;
++
++    if (!inproc->lib_prefix) return dlopen( path, mode );
++    name = name ? name + 1 : path;
++    ext = strrchr( name, '.' );
++    asprintf( &file, "%s%.*s.dylib", inproc->lib_prefix, (int)(ext ? ext - name : strlen( name )), name );
++    handle = dlopen( file, mode );
++    free( file );
++    return handle;
++}
++
++/* Called on the thread that ends the Windows process. */
++DECLSPEC_NORETURN void inproc_exit( int status )
++{
++    inproc->exited( inproc->ctx, status );
++    pthread_exit( NULL );
++}
++
++DECLSPEC_EXPORT void wine_inproc_main( int argc, char *argv[], const struct wine_inproc *params )
++{
++    inproc = params;
++    pthread_setspecific( WINE_INPROC_CTX_SLOT, inproc->ctx );
++    __wine_main( argc, argv );
++    inproc_exit( 1 );
++}
++#endif
++
+ void start_server( BOOL debug )
+ {
+     static BOOL started;  /* we only try once */
+     char *argv[3];
+     static char debug_flag[] = "-d";
+ 
++#ifdef WINE_INPROC
++    if (!started)
++    {
++        if (inproc->start_server()) fatal_error( "could not start the server thread\n" );
++        started = TRUE;
++    }
++    return;
++#endif
+     if (!started)
+     {
+         int status;
+@@ -800,7 +859,7 @@ static NTSTATUS dlopen_dll( const char *so_name, UNICODE_STRING *nt_name, void *
+     void *module, *handle;
+     const IMAGE_NT_HEADERS *nt;
+ 
+-    handle = dlopen( so_name, RTLD_NOW );
++    handle = inproc_dlopen( so_name, RTLD_NOW );
+     if (!handle)
+     {
+         WARN( "failed to load .so lib %s: %s\n", debugstr_a(so_name), dlerror() );
+@@ -1311,7 +1370,7 @@ NTSTATUS load_unixlib_by_name( const UNICODE_STRING *nt_name, void **handle_ret
+ 
+         InitializeObjectAttributes( &attr, (UNICODE_STRING *)nt_name, 0, 0, NULL );
+         if (!get_nt_and_unix_names( &attr, &true_nt_name, &file, FILE_OPEN, FALSE ))
+-            handle = dlopen( file, RTLD_NOW );
++            handle = inproc_dlopen( file, RTLD_NOW );
+         free( true_nt_name.Buffer );
+         goto done;
+     }
+@@ -1338,7 +1397,7 @@ NTSTATUS load_unixlib_by_name( const UNICODE_STRING *nt_name, void **handle_ret
+     {
+         ptr = prepend_build_dir_path( file + pos, ".so", "", "/dlls", build_dir );
+         strcpy( ext, ".so" );
+-        if ((handle = dlopen( ptr, RTLD_NOW ))) goto done;
++        if ((handle = inproc_dlopen( ptr, RTLD_NOW ))) goto done;
+     }
+ 
+     strcpy( ext, ".so" );
+@@ -1346,10 +1405,10 @@ NTSTATUS load_unixlib_by_name( const UNICODE_STRING *nt_name, void **handle_ret
+     {
+         ptr = prepend( file + pos, so_dir, strlen(so_dir) );
+         ptr = prepend( ptr, dll_paths[i], strlen(dll_paths[i]) );
+-        if ((handle = dlopen( ptr, RTLD_NOW ))) goto done;
++        if ((handle = inproc_dlopen( ptr, RTLD_NOW ))) goto done;
+ 
+         ptr = prepend( file + pos, dll_paths[i], strlen(dll_paths[i]) );
+-        if ((handle = dlopen( ptr, RTLD_NOW ))) goto done;
++        if ((handle = inproc_dlopen( ptr, RTLD_NOW ))) goto done;
+     }
+ 
+  done:
+@@ -1898,6 +1957,7 @@ static void apple_create_wine_thread( void *arg )
+  */
+ static void apple_main_thread(void)
+ {
++#ifndef WINE_IOS
+     CFRunLoopSourceContext source_context = { 0 };
+     CFRunLoopSourceRef source;
+ 
+@@ -1928,6 +1988,7 @@ static void apple_main_thread(void)
+     CFRunLoopSourceSignal( source );
+     CFRelease( source );
+     CFRunLoopRun(); /* Should never return, except on error. */
++#endif
+ }
+ #endif  /* __APPLE__ */
+ 
+@@ -2094,8 +2155,10 @@ DECLSPEC_EXPORT void __wine_main( int argc, char *argv[] )
+     main_argv = argv;
+ 
+     init_paths();
++#ifndef WINE_INPROC
+     if (!getenv( "WINELOADERNOEXEC" ) || argc <= 1) check_command_line( argc, argv );
+     unsetenv( "WINELOADERNOEXEC" );
++#endif
+ 
+ #ifdef RLIMIT_NOFILE
+     set_max_limit( RLIMIT_NOFILE );
+diff --git a/dlls/ntdll/unix/process.c b/dlls/ntdll/unix/process.c
+index 1d10948..d0856b4 100644
+--- a/dlls/ntdll/unix/process.c
++++ b/dlls/ntdll/unix/process.c
+@@ -415,6 +415,19 @@ static NTSTATUS spawn_process( const RTL_USER_PROCESS_PARAMETERS *params, int so
+         isatty(1) && is_unix_console_handle( params->hStdOutput ))
+         stdout_fd = 1;
+ 
++#ifdef WINE_INPROC
++    {
++        int argc = 2;  /* argv[0] is unused and argv[1] is for the loader name */
++
++        argv = build_argv( &params->CommandLine, 2 );
++        while (argv[argc]) argc++;
++        if (inproc->spawn( argc - 1, argv + 1, dup( socketfd ), unixdir == -1 ? -1 : dup( unixdir ) ))
++            status = STATUS_NO_MEMORY;
++        if (stdin_fd != -1 && stdin_fd != 0) close( stdin_fd );
++        if (stdout_fd != -1 && stdout_fd != 1) close( stdout_fd );
++        return status;
++    }
++#endif
+     if (!(pid = fork()))  /* child */
+     {
+         if (!(pid = fork()))  /* grandchild */
+@@ -472,6 +485,9 @@ NTSTATUS WINAPI __wine_unix_spawnvp( char * const argv[], int wait )
+     pid_t pid, wret;
+     int fd[2], status, err;
+ 
++#ifdef WINE_INPROC
++    return STATUS_NOT_SUPPORTED;
++#endif
+ #ifdef HAVE_PIPE2
+     if (pipe2( fd, O_CLOEXEC ) == -1)
+ #endif
+@@ -585,6 +601,11 @@ static NTSTATUS fork_and_exec( OBJECT_ATTRIBUTES *attr, const char *unix_name, i
+         isatty(1) && is_unix_console_handle( params->hStdOutput ))
+         stdout_fd = 1;
+ 
++#ifdef WINE_INPROC
++    close( fd[0] );
++    close( fd[1] );
++    return STATUS_NOT_SUPPORTED;
++#endif
+     if (!(pid = fork()))  /* child */
+     {
+         if (!(pid = fork()))  /* grandchild */
+diff --git a/dlls/ntdll/unix/server.c b/dlls/ntdll/unix/server.c
+index 1215677..337ceac 100644
+--- a/dlls/ntdll/unix/server.c
++++ b/dlls/ntdll/unix/server.c
+@@ -78,6 +78,10 @@
+ #include "wine/server.h"
+ #include "wine/debug.h"
+ #include "unix_private.h"
++
++#ifdef WINE_INPROC
++#define exit(status) inproc_exit(status)
++#endif
+ #include "ddk/wdm.h"
+ 
+ WINE_DEFAULT_DEBUG_CHANNEL(server);
+@@ -1308,7 +1312,8 @@ static const char *init_server_dir( dev_t dev, ino_t ino )
+ #ifdef __ANDROID__  /* there's no /tmp dir on Android */
+     asprintf( &dir, "%s/.wineserver/server-%llx-%llx", config_dir, (unsigned long long)dev, (unsigned long long)ino );
+ #else
+-    asprintf( &dir, "/tmp/.wine-%u/server-%llx-%llx", getuid(), (unsigned long long)dev, (unsigned long long)ino );
++    asprintf( &dir, "%s/.wine-%u/server-%llx-%llx", getenv( "WINESERVERDIR" ) ? getenv( "WINESERVERDIR" ) : "/tmp",
++              getuid(), (unsigned long long)dev, (unsigned long long)ino );
+ #endif
+     return dir;
+ }
+@@ -1477,7 +1482,7 @@ static int server_connect(void)
+ extern NTSTATUS apple_spawn_main_thread(void);
+ 
+ /* send our task port to the server */
+-static void send_server_task_port(void)
++__attribute__((unused)) static void send_server_task_port(void)
+ {
+     mach_port_t bootstrap_port, wineserver_port;
+     mach_msg_return_t mret;
+@@ -1581,6 +1586,21 @@ static void init_teb_data( struct thread_data *data )
+ }
+ 
+ 
++#ifdef WINE_INPROC
++static void inproc_close_thread_fds(void)
++{
++    struct thread_data *data = get_thread_data();
++
++    if (!data) return;
++    close( data->alert_fd );
++    close( data->wait_fd[0] );
++    close( data->wait_fd[1] );
++    close( data->reply_fd );
++    close( data->request_fd );
++}
++#endif
++
++
+ /***********************************************************************
+  *           process_exit_wrapper
+  *
+@@ -1589,7 +1609,12 @@ static void init_teb_data( struct thread_data *data )
+ void process_exit_wrapper( int status )
+ {
+     close( fd_socket );
++#ifdef WINE_INPROC
++    inproc_close_thread_fds();
++    inproc_exit( status );
++#else
+     exit( status );
++#endif
+ }
+ 
+ 
+@@ -1608,6 +1633,14 @@ void server_init_process( struct thread_data *data )
+     struct sigaction sig_act;
+ 
+     server_pid = -1;
++#ifdef WINE_INPROC
++    if (inproc->socketfd != -1)
++    {
++        fd_socket = inproc->socketfd;
++        fcntl( fd_socket, F_SETFD, FD_CLOEXEC );
++    }
++    else
++#endif
+     if (env_socket)
+     {
+         fd_socket = atoi( env_socket );
+@@ -1740,7 +1773,9 @@ void server_init_process_done(void)
+     close( initial_cwd );
+ 
+ #ifdef __APPLE__
++#ifndef WINE_INPROC
+     send_server_task_port();
++#endif
+     if ((status = apple_spawn_main_thread()))
+         ERR("Failed to spawn main thread, status %x\n", status);
+ #endif
+@@ -1778,6 +1813,10 @@ void server_init_thread( struct thread_data *data )
+ 
+     data->pthread_id = pthread_self();
+     pthread_setspecific( thread_data_key, data );
++#ifdef WINE_INPROC
++    if (!pthread_getspecific( WINE_INPROC_CTX_SLOT )) inproc->thread_started( inproc->ctx );
++    pthread_setspecific( WINE_INPROC_CTX_SLOT, inproc->ctx );
++#endif
+ 
+     reply_pipe = init_thread_pipe( data );
+     close( reply_pipe );
+diff --git a/dlls/ntdll/unix/signal_arm64.c b/dlls/ntdll/unix/signal_arm64.c
+index a6c693b..4495739 100644
+--- a/dlls/ntdll/unix/signal_arm64.c
++++ b/dlls/ntdll/unix/signal_arm64.c
+@@ -60,6 +60,10 @@
+ #include "winternl.h"
+ #include "wine/asm.h"
+ #include "unix_private.h"
++
++#ifdef WINE_INPROC
++#define exit(status) inproc_exit(status)
++#endif
+ #include "wine/debug.h"
+ 
+ WINE_DEFAULT_DEBUG_CHANNEL(seh);
+@@ -313,14 +317,6 @@ static void restore_fpu( const CONTEXT *context, ucontext_t *sigcontext )
+  */
+ static inline struct thread_data *init_handler( ucontext_t *sigcontext )
+ {
+-#ifdef __APPLE__
+-    /* If enabled, disable the custom x18 ABI and set the low bit of uc_link for later reference. */
+-    if (os_custom_x18_abi_enabled())
+-    {
+-        os_set_custom_x18_abi_enabled( false );
+-        sigcontext->uc_link = (void *)((uintptr_t)sigcontext->uc_link | 0x1);
+-    }
+-#endif
+     return get_thread_data();
+ }
+ 
+@@ -330,20 +326,6 @@ static inline struct thread_data *init_handler( ucontext_t *sigcontext )
+  */
+ static inline void leave_handler( struct thread_data *data, ucontext_t *sigcontext )
+ {
+-#ifdef __APPLE__
+-    if (!is_inside_signal_stack( data, (void *)SP_sig(sigcontext )) &&
+-        !is_inside_syscall( data, SP_sig(sigcontext )))
+-    {
+-        os_set_custom_x18_abi_enabled( true );
+-    }
+-    else
+-    {
+-        /* Could be returning to PE or not: restore the x18 ABI state from when the signal was raised. */
+-        if ((uintptr_t)sigcontext->uc_link & 0x1)
+-            os_set_custom_x18_abi_enabled( true );
+-    }
+-    sigcontext->uc_link = (void *)((uintptr_t)sigcontext->uc_link & ~0x1);
+-#endif
+ }
+ 
+ 
+@@ -989,35 +971,25 @@ __ASM_GLOBAL_FUNC( call_user_mode_callback,
+                    "stp d12, d13, [x29, #0x80]\n\t"
+                    "stp d14, d15, [x29, #0x90]\n\t"
+                    "stp x1, x2, [x29, #0xa0]\n\t" /* ret_ptr, ret_len */
+-#ifdef __APPLE__
+-                   "mov x20, x0\n\t"
+-                   "mov x21, x3\n\t"
+-                   "mov x22, x4\n\t"
+-                   "mov x0, #1\n\t"
+-                   "bl " __ASM_NAME("os_set_custom_x18_abi_enabled") "\n\t"
+-                   "mov x4,  x22\n\t"
+-                   "mov x3,  x21\n\t"
+-                   "mov x0,  x20\n\t"
+-#endif
+-                   "mov x18, x4\n\t"              /* teb */
++                   "mov x9, x4\n\t"               /* teb */
+                    "mrs x1, fpcr\n\t"
+                    "mrs x2, fpsr\n\t"
+                    "bfi x1, x2, #0, #32\n\t"
+-                   "ldr x2, [x18]\n\t"            /* teb->Tib.ExceptionList */
++                   "ldr x2, [x9]\n\t"            /* teb->Tib.ExceptionList */
+                    "stp x1, x2, [x29, #0xb0]\n\t"
+ 
+-                   "ldr x7, [x18, #0x378]\n\t"    /* thread_data->syscall_frame */
++                   "ldr x7, [x9, #0x378]\n\t"    /* thread_data->syscall_frame */
+                    "sub x1, sp, #0x330\n\t"       /* sizeof(struct syscall_frame) */
+-                   "str x1, [x18, #0x378]\n\t"    /* thread_data->syscall_frame */
++                   "str x1, [x9, #0x378]\n\t"    /* thread_data->syscall_frame */
+                    "add x8, x29, #0xd0\n\t"
+                    "stp x7, x8, [x1, #0x110]\n\t" /* frame->prev_frame,syscall_cfa */
+-                   "ldr w11, [x18, #0x380]\n\t"   /* thread_data->syscall_trace */
++                   "ldr w11, [x9, #0x380]\n\t"   /* thread_data->syscall_trace */
+                    "cbnz x11, 2f\n\t"
+                    /* switch to user stack */
+                    "1:mov sp, x0\n\t"             /* user_sp */
+                    __ASM_LOCAL_LABEL("call_user_mode_callback_user_stack") ":\n\t"
+                    "br x3\n"
+-                   "2:\tmov x19, x18\n\t"         /* teb */
++                   "2:\tmov x19, x9\n\t"          /* teb */
+                    "mov x20, x0\n\t"              /* user_sp */
+                    "mov x21, x3\n\t"              /* func */
+                    "mov sp, x1\n\t"
+@@ -1025,7 +997,6 @@ __ASM_GLOBAL_FUNC( call_user_mode_callback,
+                    "ldp w2, w0, [x20, #8]\n\t"    /* len, id */
+                    "str x0, [x29, #0xc0]\n\t"     /* id */
+                    "bl " __ASM_NAME("trace_usercall") "\n\t"
+-                   "mov x18, x19\n\t"             /* teb */
+                    "mov x0, x20\n\t"              /* user_sp */
+                    "mov x3, x21\n\t"
+                    "b 1b" )
+@@ -1719,9 +1690,6 @@ void signal_init_process( TEB *teb )
+  */
+ void syscall_dispatcher_return_slowpath(void)
+ {
+-#ifdef __APPLE__
+-    os_set_custom_x18_abi_enabled( false );
+-#endif
+     raise( SIGUSR2 );
+ }
+ 
+@@ -1736,6 +1704,7 @@ void init_syscall_frame( LPTHREAD_START_ROUTINE entry, void *arg, TEB *teb )
+     I386_CONTEXT *i386_context;
+     ARM_CONTEXT *arm_context;
+ 
++    pthread_setspecific( 500, teb );  /* see NtCurrentTeb() in winnt.h */
+     context.X0  = (DWORD64)entry;
+     context.X1  = (DWORD64)arg;
+     context.X18 = (DWORD64)teb;
+@@ -1836,8 +1805,11 @@ __ASM_GLOBAL_FUNC( signal_start_thread,
+  */
+ __ASM_GLOBAL_FUNC( __wine_syscall_dispatcher,
+                    "hint 34\n\t" /* bti c */
+-                   "ldr x10, [x18, #0x378]\n\t" /* thread_data->syscall_frame */
+-                   "stp x18, x19, [x10, #0x90]\n\t"
++                   "mrs x11, tpidrro_el0\n\t"
++                   "and x11, x11, #0xfffffffffffffff8\n\t"
++                   "ldr x11, [x11, #4000]\n\t"  /* TEB, TSD slot 500 */
++                   "ldr x10, [x11, #0x378]\n\t" /* thread_data->syscall_frame */
++                   "stp x11, x19, [x10, #0x90]\n\t"
+                    "stp x20, x21, [x10, #0xa0]\n\t"
+                    "stp x22, x23, [x10, #0xb0]\n\t"
+                    "stp x24, x25, [x10, #0xc0]\n\t"
+@@ -1886,22 +1858,8 @@ __ASM_GLOBAL_FUNC( __wine_syscall_dispatcher,
+                    __ASM_CFI(".cfi_offset 28, -0x68\n\t")
+                    __ASM_LOCAL_LABEL("__wine_syscall_dispatcher_kernel_stack") ":\n\t"
+                    "mov x22, sp\n\t"
+-                   "mov x24, x18\n\t"
++                   "ldr x24, [sp, #0x90]\n\t"    /* teb */
+                    __ASM_CFI_CFA_IS_AT2(x22, 0x98, 0x02) /* frame->syscall_cfa */
+-#ifdef __APPLE__
+-                   "stp x0, x1, [sp, #-0x50]!\n\t"
+-                   "stp x2, x3, [sp, #0x10]\n\t"
+-                   "stp x4, x5, [sp, #0x20]\n\t"
+-                   "stp x6, x7, [sp, #0x30]\n\t"
+-                   "str x8,     [sp, #0x40]\n\t"
+-                   "mov x0, xzr\n\t"
+-                   "bl " __ASM_NAME("os_set_custom_x18_abi_enabled") "\n\t"
+-                   "ldp x2, x3, [sp, #0x10]\n\t"
+-                   "ldp x4, x5, [sp, #0x20]\n\t"
+-                   "ldp x6, x7, [sp, #0x30]\n\t"
+-                   "ldr x8,     [sp, #0x40]\n\t"
+-                   "ldp x0, x1, [sp], #0x50\n\t"
+-#endif
+                    "and x20, x8, #0xfff\n\t"    /* syscall number */
+                    "ubfx x21, x8, #12, #2\n\t"  /* syscall table number */
+                    "ldr x16, [x24, #0x370]\n\t" /* thread_data->syscall_table */
+@@ -1928,12 +1886,6 @@ __ASM_GLOBAL_FUNC( __wine_syscall_dispatcher,
+                    "mov sp, x22\n"
+                    __ASM_CFI_CFA_IS_AT2(sp, 0x98, 0x02) /* frame->syscall_cfa */
+                    __ASM_LOCAL_LABEL("__wine_syscall_dispatcher_return") ":\n\t"
+-#ifdef __APPLE__
+-                   "mov x21, x0\n\t"
+-                   "mov x0, #1\n\t"
+-                   "bl " __ASM_NAME("os_set_custom_x18_abi_enabled") "\n\t"
+-                   "mov x0, x21\n\t"
+-#endif
+                    "ldr w16, [sp, #0x10c]\n\t"  /* frame->restore_flags */
+                    "tbz x16, #16, 1f\n\t"       /* RESTORE_FLAGS_EMULATION */
+                    "bl " __ASM_NAME("syscall_dispatcher_return_slowpath") "\n"
+@@ -1952,7 +1904,7 @@ __ASM_GLOBAL_FUNC( __wine_syscall_dispatcher,
+                    "ldp x10, x11, [sp, #0x50]\n\t"
+                    "ldp x12, x13, [sp, #0x60]\n\t"
+                    "ldp x14, x15, [sp, #0x70]\n"
+-                   "2:\tldp x18, x19, [sp, #0x90]\n\t"
++                   "2:\tldr x19, [sp, #0x98]\n\t"
+                    "ldp x20, x21, [sp, #0xa0]\n\t"
+                    "ldp x22, x23, [sp, #0xb0]\n\t"
+                    "ldp x24, x25, [sp, #0xc0]\n\t"
+@@ -2028,8 +1980,11 @@ __ASM_GLOBAL_FUNC( __wine_syscall_dispatcher_return,
+  */
+ __ASM_GLOBAL_FUNC( __wine_unix_call_dispatcher,
+                    "hint 34\n\t" /* bti c */
+-                   "ldr x10, [x18, #0x378]\n\t" /* thread_data->syscall_frame */
+-                   "stp x18, x19, [x10, #0x90]\n\t"
++                   "mrs x11, tpidrro_el0\n\t"
++                   "and x11, x11, #0xfffffffffffffff8\n\t"
++                   "ldr x11, [x11, #4000]\n\t"  /* TEB, TSD slot 500 */
++                   "ldr x10, [x11, #0x378]\n\t" /* thread_data->syscall_frame */
++                   "stp x11, x19, [x10, #0x90]\n\t"
+                    "stp x20, x21, [x10, #0xa0]\n\t"
+                    "stp x22, x23, [x10, #0xb0]\n\t"
+                    "stp x24, x25, [x10, #0xc0]\n\t"
+@@ -2064,26 +2019,11 @@ __ASM_GLOBAL_FUNC( __wine_unix_call_dispatcher,
+                    __ASM_CFI_CFA_IS_AT2(x19, 0x98, 0x02) /* frame->syscall_cfa */
+                    "ldr x16, [x0, x1, lsl 3]\n\t"
+                    "mov x0, x2\n\t"             /* args */
+-#ifdef __APPLE__
+-                   "mov x20, x0\n\t"
+-                   "mov x21, x16\n\t"
+-                   "mov x0, xzr\n\t"
+-                   "bl " __ASM_NAME("os_set_custom_x18_abi_enabled") "\n\t"
+-                   "mov x16, x21\n\t"
+-                   "mov x0,  x20\n\t"
+-#endif
+                    "blr x16\n\t"
+                    "ldr w16, [sp, #0x10c]\n\t"  /* frame->restore_flags */
+                    "cbnz w16, " __ASM_LOCAL_LABEL("__wine_syscall_dispatcher_return") "\n\t"
+                    __ASM_CFI_CFA_IS_AT2(sp, 0x98, 0x02) /* frame->syscall_cfa */
+-#ifdef __APPLE__
+-                   "mov x20, x0\n\t"
+-                   "mov x0, #1\n\t"
+-                   "bl " __ASM_NAME("os_set_custom_x18_abi_enabled") "\n\t"
+-                   "mov x0,  x20\n\t"
+-                   "ldp x20, x21, [sp, #0xa0]\n\t"
+-#endif
+-                   "ldp x18, x19, [sp, #0x90]\n\t"
++                   "ldr x19, [sp, #0x98]\n\t"
+                    "ldp x16, x17, [sp, #0xf8]\n\t"
+                    /* switch to user stack */
+                    "mov sp, x16\n\t"
+diff --git a/dlls/ntdll/unix/system.c b/dlls/ntdll/unix/system.c
+index 83084b8..4ca1e47 100644
+--- a/dlls/ntdll/unix/system.c
++++ b/dlls/ntdll/unix/system.c
+@@ -2354,7 +2354,7 @@ static struct smbios_prologue *create_smbios_data(void)
+     return buf.prologue;
+ }
+ 
+-#elif defined(__APPLE__)
++#elif defined(__APPLE__) && !defined(WINE_IOS)
+ 
+ static struct smbios_prologue *get_smbios_from_iokit(void)
+ {
+@@ -4471,7 +4471,7 @@ static NTSTATUS fill_battery_state( SYSTEM_BATTERY_STATE *bs )
+     return STATUS_SUCCESS;
+ }
+ 
+-#elif defined(__APPLE__)
++#elif defined(__APPLE__) && !defined(WINE_IOS)
+ 
+ static NTSTATUS fill_battery_state( SYSTEM_BATTERY_STATE *bs )
+ {
+diff --git a/dlls/ntdll/unix/thread.c b/dlls/ntdll/unix/thread.c
+index 23e2263..ae89f08 100644
+--- a/dlls/ntdll/unix/thread.c
++++ b/dlls/ntdll/unix/thread.c
+@@ -1550,6 +1550,9 @@ void abort_thread( int status )
+  */
+ void abort_process( int status )
+ {
++#ifdef WINE_INPROC
++    process_exit_wrapper( get_unix_exit_code( status ));
++#endif
+     _exit( get_unix_exit_code( status ));
+ }
+ 
+diff --git a/dlls/ntdll/unix/unix_private.h b/dlls/ntdll/unix/unix_private.h
+index 81b5471..ac75345 100644
+--- a/dlls/ntdll/unix/unix_private.h
++++ b/dlls/ntdll/unix/unix_private.h
+@@ -233,6 +233,22 @@ extern timeout_t server_start_time;
+ extern sigset_t server_block_set;
+ extern pthread_mutex_t fd_cache_mutex;
+ extern struct _KUSER_SHARED_DATA *user_shared_data;
++
++#ifdef WINE_INPROC
++/* iTux: everything runs in one process, so the working directory is per thread
++ * and nothing may end the process. */
++extern int pthread_chdir_np( const char *path );
++extern int pthread_fchdir_np( int fd );
++#define chdir(path) pthread_chdir_np(path)
++#define fchdir(fd) pthread_fchdir_np(fd)
++extern DECLSPEC_NORETURN void inproc_exit( int status );
++#include "wine/inproc.h"
++extern const struct wine_inproc *inproc;
++extern void *inproc_dlopen( const char *path, int mode );
++#define sigaction(sig,act,old) inproc->set_handler( inproc->ctx, sig, act )
++#else
++#define inproc_dlopen dlopen
++#endif
+ extern ULONG process_cookie;
+ 
+ extern void init_environment(void);
+diff --git a/dlls/ntdll/unix/virtual.c b/dlls/ntdll/unix/virtual.c
+index b2df50a..b0e5839 100644
+--- a/dlls/ntdll/unix/virtual.c
++++ b/dlls/ntdll/unix/virtual.c
+@@ -88,7 +88,14 @@
+ #include "ddk/wdm.h"
+ #include "wine/list.h"
+ #include "wine/rbtree.h"
++#ifdef WINE_IOS
++# include <libkern/OSCacheControl.h>
++#endif
+ #include "unix_private.h"
++
++#ifdef WINE_INPROC
++#define exit(status) inproc_exit(status)
++#endif
+ #include "wine/debug.h"
+ 
+ WINE_DEFAULT_DEBUG_CHANNEL(virtual);
+@@ -603,7 +610,8 @@ static void *anon_mmap_tryfixed( void *start, size_t size, int prot, int flags )
+     }
+     else
+     {
+-        errno = (ret == KERN_NO_SPACE ? EEXIST : ENOMEM);
++        /* the range may also be taken by something that cannot be replaced, with a different error */
++        errno = (ret == KERN_RESOURCE_SHORTAGE ? ENOMEM : EEXIST);
+         ptr = MAP_FAILED;
+     }
+ #else
+@@ -792,11 +800,17 @@ static NTSTATUS load_builtin_unixlib( void *module, BOOL wow, const void **funcs
+     {
+         if (builtin->unix_path && !builtin->unix_handle)
+         {
+-            builtin->unix_handle = dlopen( builtin->unix_path, RTLD_NOW );
++            builtin->unix_handle = inproc_dlopen( builtin->unix_path, RTLD_NOW );
+             if (!builtin->unix_handle)
+-                WARN_(module)( "failed to load %s: %s\n", debugstr_a(builtin->unix_path), dlerror() );
++            {
++                const char *err = dlerror(), *name = strrchr( builtin->unix_path, '/' );
++                /* a library that is not shipped needs no details */
++                if (err && strstr( err, "no such file" )) WARN_(module)( "no %s\n", debugstr_a(builtin->unix_path) );
++                else ERR_(module)( "failed to load %s: %s\n", debugstr_a(name ? name + 1 : builtin->unix_path), err );
++            }
+         }
+         if (builtin->unix_handle) status = get_unixlib_funcs( builtin->unix_handle, wow, funcs, &entry );
++        if (status && builtin->unix_handle) ERR_(module)( "%s has no entry points\n", debugstr_a(builtin->unix_path) );
+     }
+     server_leave_uninterrupted_section( &virtual_mutex, &sigset );
+     if (!status && entry) status = entry();
+@@ -1369,6 +1383,59 @@ static void* try_map_free_area( void *base, void *end, ptrdiff_t step,
+                  strerror(errno), start, (char *)start + size, unix_prot );
+             return NULL;
+         }
++#ifdef __APPLE__
++        {
++            /* skip what is in the way at once; nothing can be mapped in the GPU carveout, and it isn't listed */
++            static char * const carveout_start = (char *)0x1000000000, * const carveout_end = (char *)0x7000000000;
++
++            /* nor in the page zero segment */
++            if ((UINT_PTR)start < limit_4g)
++            {
++                if (step < 0 || (char *)end <= (char *)limit_4g) break;
++                start = (void *)limit_4g;
++                continue;
++            }
++            if ((char *)start < carveout_end && (char *)start + size > carveout_start)
++            {
++                if (step > 0)
++                {
++                    if (carveout_end >= (char *)end) break;
++                    start = carveout_end;
++                }
++                else
++                {
++                    if (carveout_start - size < (char *)base) break;
++                    start = ROUND_ADDR( carveout_start - size, -step - 1 );
++                }
++                continue;
++            }
++        }
++        {
++            mach_vm_address_t addr = (mach_vm_address_t)start;
++            mach_vm_size_t region_size;
++            vm_region_basic_info_data_64_t info;
++            mach_msg_type_number_t count = VM_REGION_BASIC_INFO_COUNT_64;
++            mach_port_t object = MACH_PORT_NULL;
++
++            if (!mach_vm_region( mach_task_self(), &addr, &region_size, VM_REGION_BASIC_INFO_64,
++                                 (vm_region_info_t)&info, &count, &object ) &&
++                addr < (mach_vm_address_t)start + size)
++            {
++                if (step > 0 && addr + region_size > (mach_vm_address_t)start + step)
++                {
++                    if (addr + region_size >= (mach_vm_address_t)end) break;
++                    start = ROUND_ADDR( (char *)(addr + region_size) + step - 1, step - 1 );
++                    continue;
++                }
++                if (step < 0 && addr < (mach_vm_address_t)start)
++                {
++                    if (addr < (mach_vm_address_t)base + size) break;
++                    start = ROUND_ADDR( (char *)addr - size, -step - 1 );
++                    continue;
++                }
++            }
++        }
++#endif
+         if ((step > 0 && (char *)end - (char *)start < step) ||
+             (step < 0 && (char *)start - (char *)base < -step) ||
+             step == 0)
+@@ -1511,6 +1578,11 @@ static void virtual_release_address_space(void)
+ #endif  /* _WIN64 */
+ 
+ 
++#ifdef WINE_INPROC
++static inline BOOL is_pool_ptr( const void *ptr );
++static void free_pool_range( void *base, size_t size );
++#endif
++
+ /***********************************************************************
+  *           unmap_area
+  *
+@@ -1525,6 +1597,13 @@ static void unmap_area( void *start, size_t size )
+     assert( !((UINT_PTR)start & host_page_mask) );
+     size = ROUND_SIZE( 0, size, host_page_mask );
+     end = (char *)start + size;
++#ifdef WINE_INPROC
++    if (is_pool_ptr( start ))
++    {
++        free_pool_range( start, size );
++        return;
++    }
++#endif
+ 
+     for (area = find_mem_area( start ); start < end; start = mem_area_base( ++area ))
+     {
+@@ -1725,6 +1804,159 @@ static NTSTATUS get_vprot_flags( DWORD protect, unsigned int *vprot, BOOL image
+ }
+ 
+ 
++#ifdef WINE_INPROC
++
++/* Pages of the JIT pool. Code pages are mapped executable for good and are written through
++ * the alias; data pages of an image have ordinary memory mapped over them. */
++
++static BYTE *pool_data_pages;  /* one byte per host page */
++
++static inline BOOL is_pool_ptr( const void *ptr )
++{
++    return inproc->pool && (UINT_PTR)ptr - inproc->pool->base < inproc->pool->size;
++}
++
++static inline BOOL is_pool_code( const void *ptr )
++{
++    if (!is_pool_ptr( ptr )) return FALSE;
++    return !pool_data_pages || !pool_data_pages[((UINT_PTR)ptr - inproc->pool->base) / host_page_size];
++}
++
++/* where to write to change the contents of ptr */
++static inline void *pool_wptr( void *ptr )
++{
++    return is_pool_code( ptr ) ? (char *)ptr + inproc->pool->delta : ptr;
++}
++
++/* layout of the code sections of an image, or 0 if it contains no code for the host CPU */
++static uint32_t get_pool_layout( int fd, const struct pe_image_info *info )
++{
++    char buffer[4096];
++    IMAGE_DOS_HEADER *dos = (IMAGE_DOS_HEADER *)buffer;
++    IMAGE_NT_HEADERS *nt;
++    IMAGE_SECTION_HEADER *sec;
++    uint32_t hash = 2166136261u;
++    ssize_t size = pread( fd, buffer, sizeof(buffer), 0 );
++    unsigned int i, code = 0;
++
++    if (info->machine != IMAGE_FILE_MACHINE_ARM64 && !info->is_hybrid) return 0;
++    if (size < sizeof(*dos) || dos->e_lfanew + sizeof(*nt) > size) return 0;
++    nt = (IMAGE_NT_HEADERS *)(buffer + dos->e_lfanew);
++    sec = IMAGE_FIRST_SECTION( nt );
++    if ((char *)(sec + nt->FileHeader.NumberOfSections) > buffer + size) return 0;
++    for (i = 0; i < nt->FileHeader.NumberOfSections; i++)
++    {
++        if (!(sec[i].Characteristics & IMAGE_SCN_MEM_EXECUTE)) continue;
++        if (!memcmp( sec[i].Name, ".hexpthk", 8 )) continue;  /* x86-64 code */
++        if (sec[i].VirtualAddress & host_page_mask)
++        {
++            ERR( "code section is not aligned to host pages\n" );
++            return 0;
++        }
++        hash = (hash ^ sec[i].VirtualAddress) * 16777619u;
++        hash = (hash ^ sec[i].Misc.VirtualSize) * 16777619u;
++        code++;
++    }
++    if (!code) return 0;
++    return hash ? hash : 1;
++}
++
++/* turn everything but the code sections of an image view into ordinary memory */
++static BOOL map_pool_data( char *base, size_t size, int fd )
++{
++    char buffer[4096];
++    IMAGE_NT_HEADERS *nt;
++    IMAGE_SECTION_HEADER *sec;
++    BYTE *pages;
++    size_t first = ((UINT_PTR)base - inproc->pool->base) / host_page_size;
++    size_t i, j, count = ROUND_SIZE( 0, size, host_page_mask ) / host_page_size;
++
++    if (pread( fd, buffer, sizeof(buffer), 0 ) <= 0) return FALSE;
++    if (!pool_data_pages && !(pool_data_pages = calloc( inproc->pool->size / host_page_size, 1 ))) return FALSE;
++    pages = pool_data_pages + first;
++    memset( pages, 1, count );
++    nt = (IMAGE_NT_HEADERS *)(buffer + ((IMAGE_DOS_HEADER *)buffer)->e_lfanew);
++    sec = IMAGE_FIRST_SECTION( nt );
++    for (i = 0; i < nt->FileHeader.NumberOfSections; i++)
++    {
++        size_t start, end;
++        if (!(sec[i].Characteristics & IMAGE_SCN_MEM_EXECUTE)) continue;
++        if (!memcmp( sec[i].Name, ".hexpthk", 8 )) continue;
++        start = sec[i].VirtualAddress / host_page_size;
++        /* up to the section alignment, the tail gets cleared */
++        end = ROUND_SIZE( sec[i].VirtualAddress, max( sec[i].Misc.VirtualSize, sec[i].SizeOfRawData ),
++                          granularity_mask ) / host_page_size + start;
++        for (j = start; j < end && j < count; j++) pages[j] = 0;
++    }
++    for (i = 0; i < count; i = j)
++    {
++        for (j = i + 1; j < count && pages[j] == pages[i]; j++) ;
++        if (!pages[i]) continue;
++        if (mmap( base + i * host_page_size, (j - i) * host_page_size, PROT_READ | PROT_WRITE,
++                  MAP_FIXED | MAP_PRIVATE | MAP_ANON, -1, 0 ) == MAP_FAILED) return FALSE;
++    }
++    return TRUE;
++}
++
++static uint32_t pool_layouts[1024];  /* layouts of the image views in the pool, by 64K unit hash */
++static void *pool_layout_bases[1024];
++
++static uint32_t *find_pool_layout( void *base, BOOL add )
++{
++    unsigned int i, free = ~0u;
++
++    for (i = 0; i < ARRAY_SIZE(pool_layouts); i++)
++    {
++        if (pool_layout_bases[i] == base) return &pool_layouts[i];
++        if (!pool_layout_bases[i] && free == ~0u) free = i;
++    }
++    if (!add || free == ~0u) return NULL;
++    pool_layout_bases[free] = base;
++    return &pool_layouts[free];
++}
++
++/* give back a range of the pool */
++static void free_pool_range( void *base, size_t size )
++{
++    uint32_t layout = 0, *entry = find_pool_layout( base, FALSE );
++
++    if (entry)
++    {
++        layout = *entry;
++        pool_layout_bases[entry - pool_layouts] = NULL;
++    }
++    inproc->pool_free( base, size, layout );
++}
++
++static NTSTATUS create_pool_view( struct file_view **view, size_t size, unsigned int vprot, uint32_t layout )
++{
++    NTSTATUS status;
++    void *ptr = inproc->pool_alloc( size, layout );
++
++    if (!ptr) return STATUS_NO_MEMORY;
++    if (layout)
++    {
++        uint32_t *entry = find_pool_layout( ptr, TRUE );
++        if (entry) *entry = layout;
++    }
++    else if (pool_data_pages)
++        memset( pool_data_pages + ((UINT_PTR)ptr - inproc->pool->base) / host_page_size, 0,
++                ROUND_SIZE( 0, size, host_page_mask ) / host_page_size );
++    if ((status = create_view( view, ptr, size, vprot ))) free_pool_range( ptr, size );
++    return status;
++}
++
++static int pool_mprotect( char *base, size_t size, int unix_prot )
++{
++    int ret = 0;
++
++    for (; size; base += host_page_size, size -= min( size, host_page_size ))
++        if (!is_pool_code( base )) ret |= mprotect( base, host_page_size, unix_prot );
++    return ret;
++}
++
++#endif  /* WINE_INPROC */
++
+ /***********************************************************************
+  *           mprotect_exec
+  *
+@@ -1732,6 +1964,14 @@ static NTSTATUS get_vprot_flags( DWORD protect, unsigned int *vprot, BOOL image
+  */
+ static inline int mprotect_exec( void *base, size_t size, int unix_prot )
+ {
++#ifdef WINE_INPROC
++    if (inproc->pool)
++    {
++        unix_prot &= ~PROT_EXEC;
++        if (is_pool_ptr( base )) return pool_mprotect( base, size, unix_prot );
++        return mprotect( base, size, unix_prot );
++    }
++#endif
+     if (write_exec_disallowed && (unix_prot & PROT_WRITE))
+         return mprotect( base, size, unix_prot & ~PROT_EXEC );
+ 
+@@ -2207,6 +2447,13 @@ static NTSTATUS map_file_into_view( struct file_view *view, int fd, size_t start
+ #endif
+     }
+ 
++#ifdef WINE_INPROC
++    if (is_pool_code( (char *)view->base + start ))
++    {
++        pread( fd, pool_wptr( (char *)view->base + start ), size, offset );
++        return STATUS_SUCCESS;
++    }
++#endif
+     map_size = ROUND_SIZE( start, size, page_mask );
+     map_addr = ROUND_ADDR( (char *)view->base + start, page_mask );
+     host_addr = ROUND_ADDR( (char *)view->base + start, host_page_mask );
+@@ -2312,6 +2559,9 @@ static NTSTATUS decommit_pages( struct file_view *view, char *base, size_t size
+     }
+     else host_end = ROUND_ADDR( base + size, host_page_mask );
+ 
++#ifdef WINE_INPROC
++    if (is_pool_ptr( host_start )) host_end = host_start;
++#endif
+     if (host_start < host_end) anon_mmap_fixed( host_start, host_end - host_start, PROT_NONE, 0 );
+     reset_page_vprot( base, size );
+     if (host_start < host_end) kernel_writewatch_register_range( view, host_start, host_end - host_start );
+@@ -2588,6 +2838,17 @@ static NTSTATUS map_pe_header( void *ptr, size_t size, size_t map_size, int fd,
+ static void *get_host_addr_space_limit(void)
+ {
+ #ifdef __APPLE__
++    /* iOS gives each task its own limit, depending on the device and entitlements */
++    task_vm_info_data_t info;
++    mach_msg_type_number_t count = TASK_VM_INFO_COUNT;
++
++#if defined(WINE_INPROC) && !defined(WINE_IOS)
++    const char *limit = getenv( "ITUX_ADDR_LIMIT_GB" );  /* to test small address spaces */
++
++    if (limit) return (void *)(strtoul( limit, NULL, 10 ) << 30);
++#endif
++    if (!task_info( mach_task_self(), TASK_VM_INFO, (task_info_t)&info, &count ) && info.max_address)
++        return (void *)min( info.max_address, 0x7ffffe000000 );
+     /* See MACH_VM_MAX_ADDRESS_RAW in xnu osfmk/mach/arm/vm_param.h */
+     return (void *)0x7ffffe000000;
+ #elif defined _WIN64
+@@ -2624,6 +2885,9 @@ static void *get_host_addr_space_limit(void)
+  */
+ static BOOL is_write_exec_disallowed( void *addr )
+ {
++#ifdef WINE_INPROC
++    if (inproc->pool) return FALSE;
++#endif
+     if (mprotect( addr, host_page_size, PROT_READ | PROT_WRITE | PROT_EXEC ))
+     {
+         if (errno != EACCES) return FALSE;
+@@ -2654,7 +2918,8 @@ BOOL is_emulated_code( ULONG_PTR ptr )
+ static void alloc_arm64ec_map(void)
+ {
+     unsigned int status;
+-    SIZE_T size = ((ULONG_PTR)address_space_limit + page_size) >> (page_shift + 3);  /* one bit per page */
++    ULONG_PTR limit = min( (ULONG_PTR)address_space_limit, (ULONG_PTR)host_addr_space_limit );
++    SIZE_T size = (limit + page_size) >> (page_shift + 3);  /* one bit per page */
+ 
+     size = ROUND_SIZE( 0, size, host_page_mask );
+     status = map_view( &arm64ec_view, NULL, size, MEM_TOP_DOWN, VPROT_READ | VPROT_COMMITTED, 0, 0, 0 );
+@@ -2707,7 +2972,11 @@ static void apply_arm64x_relocations( char *base, const IMAGE_BASE_RELOCATION *r
+     {
+         const USHORT *rel = (const USHORT *)(reloc + 1);
+         const USHORT *rel_end = (const USHORT *)reloc + reloc->SizeOfBlock / sizeof(USHORT);
++#ifdef WINE_INPROC
++        char *page = pool_wptr( base + reloc->VirtualAddress );
++#else
+         char *page = base + reloc->VirtualAddress;
++#endif
+ 
+         while (rel < rel_end && *rel)
+         {
+@@ -2832,6 +3101,10 @@ static IMAGE_BASE_RELOCATION *process_relocation_block( char *page, IMAGE_BASE_R
+     USHORT *reloc = (USHORT *)(rel + 1);
+     unsigned int count;
+ 
++#ifdef WINE_INPROC
++    page = pool_wptr( page );
++#endif
++
+     for (count = (rel->SizeOfBlock - sizeof(*rel)) / sizeof(USHORT); count; count--, reloc++)
+     {
+         USHORT offset = *reloc & 0xfff;
+@@ -3043,7 +3316,11 @@ static NTSTATUS map_image_into_view( struct file_view *view, const UNICODE_STRIN
+             TRACE_(module)("clearing %p - %p\n",
+                            ptr + sec[i].VirtualAddress + file_size,
+                            ptr + sec[i].VirtualAddress + end );
++#ifdef WINE_INPROC
++            memset( pool_wptr( ptr + sec[i].VirtualAddress + file_size - 1 ) + 1, 0, end - file_size );
++#else
+             memset( ptr + sec[i].VirtualAddress + file_size, 0, end - file_size );
++#endif
+         }
+     }
+ 
+@@ -3090,6 +3367,10 @@ static NTSTATUS map_image_into_view( struct file_view *view, const UNICODE_STRIN
+         }
+     }
+ 
++#ifdef WINE_INPROC
++    if (is_pool_ptr( ptr )) inproc->pool_flush( ptr, total_size );
++#endif
++
+     /* set the image protections */
+ 
+     set_vprot( view, ptr, ROUND_SIZE( 0, header_size, align_mask ), VPROT_COMMITTED | VPROT_READ );
+@@ -3295,6 +3576,32 @@ static NTSTATUS virtual_map_image( HANDLE mapping, void **addr_ptr, SIZE_T *size
+ 
+     server_enter_uninterrupted_section( &virtual_mutex, &sigset );
+ 
++#ifdef WINE_INPROC
++    if (inproc->pool)
++    {
++        uint32_t layout = get_pool_layout( unix_fd, &pe_mapping->image );
++
++        if (!layout)
++        {
++            status = map_image_view( &view, &pe_mapping->image, size, limit_low, limit_high, alloc_type );
++            if (!status && !(pe_mapping->image.image_charact & IMAGE_FILE_RELOCS_STRIPPED) &&
++                wine_server_client_ptr( view->base ) != (pe_mapping->image.map_addr ? pe_mapping->image.map_addr
++                                                                                    : pe_mapping->image.base))
++                pe_mapping->image.map_addr = wine_server_client_ptr( view->base );  /* relocate it here */
++        }
++        else if (!(status = create_pool_view( &view, size, SEC_IMAGE | SEC_FILE | VPROT_COMMITTED | VPROT_READ |
++                                              VPROT_EXEC | VPROT_WRITECOPY, layout )))
++        {
++            if (!map_pool_data( view->base, size, unix_fd ))
++            {
++                delete_view( view );
++                status = STATUS_NO_MEMORY;
++            }
++            else pe_mapping->image.map_addr = wine_server_client_ptr( view->base );  /* relocate it here */
++        }
++    }
++    else
++#endif
+     status = map_image_view( &view, &pe_mapping->image, size, limit_low, limit_high, alloc_type );
+     if (status) goto done;
+ 
+@@ -3486,6 +3793,17 @@ void virtual_init(void)
+     pthread_mutexattr_t attr;
+ 
+     pthread_key_create( &thread_data_key, NULL );
++#if defined(__APPLE__) && defined(__aarch64__) && !defined(WINE_INPROC)
++    {
++        /* PE code reads the TEB from TSD slot 500: take that key. */
++        static pthread_key_t keys[768];
++        unsigned int i, count = 0;
++
++        while (!pthread_key_create( &keys[count], NULL ) && keys[count] != 500) count++;
++        if (keys[count] != 500) { fprintf( stderr, "wine: TSD slot 500 is unavailable\n" ); exit(1); }
++        for (i = 0; i < count; i++) pthread_key_delete( keys[i] );
++    }
++#endif
+     pthread_mutexattr_init( &attr );
+     pthread_mutexattr_settype( &attr, PTHREAD_MUTEX_RECURSIVE );
+     pthread_mutex_init( &virtual_mutex, &attr );
+@@ -3660,6 +3978,11 @@ NTSTATUS virtual_map_main_module( HANDLE mapping, USHORT machine )
+     {
+         status = virtual_map_image( mapping, &main_module, &size, 0, limit_high, 0,
+                                     pe_mapping, machine, FALSE, 0 );
++#ifdef WINE_INPROC
++        /* relocated to where it is while it was mapped */
++        if (status == STATUS_IMAGE_NOT_AT_BASE && pe_mapping->image.map_addr == wine_server_client_ptr( main_module ))
++            status = STATUS_SUCCESS;
++#endif
+         virtual_fill_image_information( &pe_mapping->image, &main_image_info );
+     }
+     free_pe_mapping_info( pe_mapping );
+@@ -3987,12 +4310,16 @@ struct thread_data *virtual_alloc_first_thread_data(void)
+     void *ptr;
+ 
+     /* reserve space for shared user data */
++#if defined(__APPLE__) && defined(__aarch64__)
++    user_shared_data = NULL;  /* the low 4Gb are __PAGEZERO; PE code uses Peb->SharedData */
++#endif
+     status = map_view( &view, user_shared_data, page_size, 0, VPROT_READ | VPROT_COMMITTED, 0, 0, 0 );
+     if (status)
+     {
+         ERR( "wine: failed to map the shared user data: %08x\n", status );
+         exit(1);
+     }
++    user_shared_data = view->base;
+ 
+     ptr = map_anon_area( size, PROT_READ | PROT_WRITE, granularity_mask );
+     assert( ptr != MAP_FAILED );
+@@ -4042,6 +4369,10 @@ void virtual_alloc_first_teb(void)
+     }
+     set_protection( view, ptr, 2 * teb_block_size, PAGE_READWRITE );
+ 
++    peb->SharedData = user_shared_data;
++#ifdef WINE_INPROC
++    peb->SparePointers[0] = (void *)inproc->pool;
++#endif
+     if (arm64ec_view) peb->EcCodeBitMap = arm64ec_view->base;
+     init_teb( data, ptr );
+     VIRTUAL_DEBUG_DUMP_VIEW( view );
+@@ -4412,7 +4743,7 @@ void virtual_map_user_shared_data(void)
+         exit(1);
+     }
+     if ((res = server_get_unix_fd( section, 0, &fd, &needs_close, NULL, NULL )) ||
+-        (user_shared_data != mmap( user_shared_data, page_size, PROT_READ, MAP_SHARED|MAP_FIXED, fd, 0 )))
++        (user_shared_data != mmap( user_shared_data, host_page_size, PROT_READ, MAP_SHARED|MAP_FIXED, fd, 0 )))
+     {
+         ERR( "failed to remap the process USD: %d\n", res );
+         exit(1);
+@@ -5077,6 +5408,10 @@ static NTSTATUS allocate_virtual_memory( void **ret, SIZE_T *size_ptr, ULONG typ
+ 
+             if (vprot & VPROT_WRITECOPY) status = STATUS_INVALID_PAGE_PROTECTION;
+             else if (is_dos_memory) status = allocate_dos_memory( &view, vprot );
++#ifdef WINE_INPROC
++            else if (inproc->pool && !base && (vprot & VPROT_EXEC) && (attributes & MEM_EXTENDED_PARAMETER_EC_CODE))
++                status = create_pool_view( &view, size, vprot, 0 );
++#endif
+             else status = map_view( &view, base, size, type, vprot, limit_low, limit_high,
+                                     align ? align - 1 : granularity_mask );
+ 
+@@ -6929,7 +7264,11 @@ NTSTATUS WINAPI NtFlushInstructionCache( HANDLE handle, const void *addr, SIZE_T
+ #elif defined(HAVE___CLEAR_CACHE)
+     if (handle == GetCurrentProcess())
+     {
++#ifdef WINE_IOS
++        sys_icache_invalidate( (void *)addr, size );
++#else
+         __clear_cache( (char *)addr, (char *)addr + size );
++#endif
+     }
+     else
+     {
+diff --git a/dlls/win32u/message.c b/dlls/win32u/message.c
+index b6abebb..f4c2408 100644
+--- a/dlls/win32u/message.c
++++ b/dlls/win32u/message.c
+@@ -45,7 +45,11 @@ WINE_DECLARE_DEBUG_CHANNEL(relay);
+ #define QS_HARDWARE     0x40000000
+ #define QS_INTERNAL     (QS_DRIVER | QS_HARDWARE)
+ 
++#if defined(__aarch64__) || defined(__arm64ec__)
++#define user_shared_data ((struct _KUSER_SHARED_DATA *)NtCurrentTeb()->Peb->SharedData)
++#else
+ static const struct _KUSER_SHARED_DATA *user_shared_data = (struct _KUSER_SHARED_DATA *)0x7ffe0000;
++#endif
+ 
+ static LONG atomic_load_long( const volatile LONG *ptr )
+ {
+diff --git a/include/wine/inproc.h b/include/wine/inproc.h
+new file mode 100644
+index 0000000..bcccaf1
+--- /dev/null
++++ b/include/wine/inproc.h
+@@ -0,0 +1,43 @@
++/* iTux: several Windows processes inside one Unix process.
++ *
++ * Each one is a private copy of the Unix libraries. The host loads the copy,
++ * calls wine_inproc_main() on a new thread and provides these callbacks.
++ */
++#ifndef __WINE_WINE_INPROC_H
++#define __WINE_WINE_INPROC_H
++
++#include <signal.h>
++#include <stddef.h>
++#include <stdint.h>
++
++/* pthread TSD slots taken by the host before anything else runs */
++#define WINE_INPROC_TEB_SLOT   500
++#define WINE_INPROC_CTX_SLOT   501
++
++/* All code runs from one pool: executable at base, writable at base + delta. Also read by FEX, through Peb->SparePointers[0]. */
++struct wine_inproc_pool
++{
++    uintptr_t base, size;
++    ptrdiff_t delta;
++};
++
++struct wine_inproc
++{
++    void  *ctx;                                                    /* stored in WINE_INPROC_CTX_SLOT by every Windows thread */
++    const char *root;                                              /* directory with dlls/, programs/ and nls/ */
++    const char *lib_prefix;                                        /* Unix library "x.so" is loaded from lib_prefix "x.dylib" */
++    int    socketfd;                                               /* server socket, or -1 to connect */
++    int  (*start_server)(void);
++    void (*thread_started)( void *ctx );                           /* once for every thread but the first; its end is seen by the CTX key destructor */
++    void (*exited)( void *ctx, int status );                       /* the Windows process ended; its last thread is about to exit */
++    int  (*spawn)( int argc, char **argv, int socketfd, int unixdir ); /* takes ownership of the fds; 0 on success */
++    int  (*set_handler)( void *ctx, int sig, const struct sigaction *act );
++    const struct wine_inproc_pool *pool;                           /* NULL to let the kernel hand out executable memory */
++    void *(*pool_alloc)( size_t size, uint32_t layout );           /* 64K aligned; layout != 0 may return a freed range of the same layout */
++    void (*pool_free)( void *ptr, size_t size, uint32_t layout );
++    void (*pool_flush)( void *ptr, size_t size );                  /* after writing code */
++};
++
++typedef void (*wine_inproc_main_func)( int argc, char *argv[], const struct wine_inproc *params );
++
++#endif
+diff --git a/include/winnt.h b/include/winnt.h
+index 2b5d5f1..77b3d3b 100644
+--- a/include/winnt.h
++++ b/include/winnt.h
+@@ -2792,11 +2792,14 @@ static FORCEINLINE struct _TEB * WINAPI NtCurrentTeb(void)
+ {
+     return (struct _TEB *)__readfsdword( 0x18 );
+ }
+-#elif (defined(__aarch64__) || defined(__arm64ec__)) && defined(__GNUC__)
+-register struct _TEB *__wine_current_teb __asm__("x18");
++#elif (defined(__aarch64__) || defined(__arm64ec__)) && (defined(__GNUC__) || defined(__clang__))
++/* iTux: Darwin zeroes x18 on every return to user mode, so the TEB lives in
++ * pthread TSD slot 500 (reserved at startup), reached through TPIDRRO_EL0. */
+ static FORCEINLINE struct _TEB * WINAPI NtCurrentTeb(void)
+ {
+-    return __wine_current_teb;
++    ULONG_PTR tsd;
++    __asm__( "mrs %0, tpidrro_el0" : "=r" (tsd) );
++    return ((struct _TEB *volatile *)(tsd & ~(ULONG_PTR)7))[500];
+ }
+ #elif (defined(__aarch64__) || defined(__arm64ec__)) && defined(_MSC_VER)
+ static FORCEINLINE struct _TEB * WINAPI NtCurrentTeb(void)
+diff --git a/loader/Makefile.in b/loader/Makefile.in
+index 687d54a..5cdda5c 100644
+--- a/loader/Makefile.in
++++ b/loader/Makefile.in
+@@ -17,10 +17,9 @@ wine_DEPS = $(WINELOADER_DEPENDS)
+ wine_LDFLAGS = $(WINELOADER_LDFLAGS) $(LDEXECFLAGS) $(PTHREAD_LIBS)
+ 
+ wine_app_OBJS = main.o
+-wine_app_DEPS = wine_arm64_entitlements.plist
+ wine_app_LDFLAGS = $(WINELOADER_LDFLAGS) $(LDEXECFLAGS) $(PTHREAD_LIBS)
+ wine_app_INFO_PLIST = wine_info.plist
+-wine_app_CODESIGN_FLAGS = -s "$(CODESIGN_IDENTITY)" -f --entitlements $(srcdir)/wine_arm64_entitlements.plist
++wine_app_CODESIGN_FLAGS = -s "$(CODESIGN_IDENTITY)" -f
+ 
+ wine_preloader_OBJS = preloader.o preloader_mac.o
+ wine_preloader_DEPS = $(WINELOADER_DEPENDS)
+diff --git a/server/inproc.h b/server/inproc.h
+new file mode 100644
+index 0000000..8147781
+--- /dev/null
++++ b/server/inproc.h
+@@ -0,0 +1,25 @@
++/* iTux: wineserver as a thread of the only process.
++ *
++ * Force-included into the server sources. The working directory, exit() and
++ * signal dispositions belong to the whole process, so the server must not use
++ * the process-wide versions.
++ */
++#ifndef WINE_SERVER_INPROC_H
++#define WINE_SERVER_INPROC_H
++
++#include <fcntl.h>
++#include <pthread.h>
++#include <stdlib.h>
++#include <unistd.h>
++
++extern int pthread_chdir_np( const char *path );
++extern int pthread_fchdir_np( int fd );
++
++extern void inproc_server_exit( int status ) __attribute__((noreturn));
++
++#define chdir(path) pthread_chdir_np(path)
++#define fchdir(fd) pthread_fchdir_np(fd)
++#define exit(status) inproc_server_exit(status)
++
++extern unsigned long long get_address_limit(void);
++#endif
+diff --git a/server/mach.c b/server/mach.c
+index 76a8f64..e99ade6 100644
+--- a/server/mach.c
++++ b/server/mach.c
+@@ -70,6 +70,9 @@ static void mach_set_error(kern_return_t mach_error)
+ 
+ static mach_port_t get_process_port( struct process *process )
+ {
++#ifdef WINE_SERVER_INPROC
++    return mach_task_self();
++#endif
+     return process->trace_data;
+ }
+ 
+@@ -99,6 +102,9 @@ void init_tracing_mechanism(void)
+ {
+     mach_port_t bp;
+ 
++#ifdef WINE_SERVER_INPROC
++    return;
++#endif
+     if (task_get_bootstrap_port( mach_task_self(), &bp ) != KERN_SUCCESS)
+         fatal_error( "Can't find bootstrap port\n" );
+     if (mach_port_allocate( mach_task_self(), MACH_PORT_RIGHT_RECEIVE, &server_mach_port ) != KERN_SUCCESS)
+@@ -124,6 +130,10 @@ void init_process_tracing( struct process *process )
+         mach_msg_trailer_t          trailer; /* only present on receive */
+     } msg;
+ 
++#ifdef WINE_SERVER_INPROC
++    set_process_base_priority( process, process->base_priority );
++    return;
++#endif
+     for (;;)
+     {
+         ret = mach_msg( &msg.header, MACH_RCV_MSG|MACH_RCV_TIMEOUT, 0, sizeof(msg),
+@@ -541,3 +551,22 @@ out:
+ }
+ 
+ #endif  /* USE_MACH */
++
++#ifdef WINE_SERVER_INPROC
++#include <mach/mach.h>
++#include <mach/task_info.h>
++#include <stdlib.h>
++
++unsigned long long get_address_limit(void)
++{
++    task_vm_info_data_t info;
++    mach_msg_type_number_t count = TASK_VM_INFO_COUNT;
++#ifndef WINE_IOS
++    const char *limit = getenv( "ITUX_ADDR_LIMIT_GB" );  /* to test small address spaces */
++
++    if (limit) return strtoull( limit, NULL, 10 ) << 30;
++#endif
++    if (task_info( mach_task_self(), TASK_VM_INFO, (task_info_t)&info, &count )) return ~0ull;
++    return info.max_address ? info.max_address : ~0ull;
++}
++#endif
+diff --git a/server/main.c b/server/main.c
+index 46419a0..f1ef9e5 100644
+--- a/server/main.c
++++ b/server/main.c
+@@ -241,6 +241,74 @@ static void init_limits(void)
+ #endif
+ }
+ 
++#ifdef WINE_SERVER_INPROC
++#undef exit
++static pthread_mutex_t inproc_mutex = PTHREAD_MUTEX_INITIALIZER;
++static pthread_cond_t inproc_cond = PTHREAD_COND_INITIALIZER;
++static int inproc_state;  /* 0: starting, 1: listening, 2: exited */
++
++static void set_inproc_state( int state )
++{
++    pthread_mutex_lock( &inproc_mutex );
++    inproc_state = state;
++    pthread_cond_broadcast( &inproc_cond );
++    pthread_mutex_unlock( &inproc_mutex );
++}
++
++void inproc_server_exit( int status )
++{
++    set_inproc_state( 2 );
++    pthread_exit( (void *)(uintptr_t)status );
++}
++
++static void *inproc_thread( void *arg )
++{
++    sigset_t set;
++
++    /* Signals sent to the process are for the Windows threads. */
++    sigfillset( &set );
++    sigdelset( &set, SIGSEGV );
++    sigdelset( &set, SIGBUS );
++    sigdelset( &set, SIGILL );
++    sigdelset( &set, SIGTRAP );
++    pthread_sigmask( SIG_BLOCK, &set, NULL );
++    pthread_setname_np( "wineserver" );
++    server_argv0 = "wineserver";
++    foreground = 1;
++    if (getenv( "WINESERVERDEBUG" )) debug_level = 1;
++    sock_init();
++    open_master_socket();
++    set_current_time();
++    init_signals();
++    init_memory();
++    init_directories( load_intl_file() );
++    init_threading();
++    init_registry();
++    set_inproc_state( 1 );
++    main_loop();
++    inproc_server_exit( 0 );
++}
++
++/* Start the server thread. Returns 0 once it accepts connections. */
++__attribute__((visibility("default"))) int wine_server_start_inproc(void)
++{
++    pthread_attr_t attr;
++    pthread_t thread;
++    int state;
++
++    init_limits();
++    signal( SIGPIPE, SIG_IGN );
++    pthread_attr_init( &attr );
++    pthread_attr_setstacksize( &attr, 4 * 1024 * 1024 );
++    pthread_attr_setdetachstate( &attr, PTHREAD_CREATE_DETACHED );
++    if (pthread_create( &thread, &attr, inproc_thread, NULL )) return -1;
++    pthread_mutex_lock( &inproc_mutex );
++    while (!inproc_state) pthread_cond_wait( &inproc_cond, &inproc_mutex );
++    state = inproc_state;
++    pthread_mutex_unlock( &inproc_mutex );
++    return state == 1 ? 0 : -1;
++}
++#else
+ int main( int argc, char *argv[] )
+ {
+     setvbuf( stderr, NULL, _IOLBF, 0 );
+@@ -269,3 +337,4 @@ int main( int argc, char *argv[] )
+     main_loop();
+     return 0;
+ }
++#endif
+diff --git a/server/mapping.c b/server/mapping.c
+index 4553eaa..bb7b2a1 100644
+--- a/server/mapping.c
++++ b/server/mapping.c
+@@ -254,6 +254,9 @@ void init_memory(void)
+ 
+     host_page_mask = sysconf( _SC_PAGESIZE ) - 1;
+     free_map_addr( 0x60000000, 0x1c000000 - ((random & 0xff) << 16) );
++#ifdef WINE_SERVER_INPROC
++    if (get_address_limit() >= 0x700000000000)
++#endif
+     free_map_addr( 0x600000000000, (0x100000000000 - ((mem_size_t)random << 8)) & ~granularity_mask );
+ }
+ 
+@@ -1307,6 +1310,9 @@ static client_ptr_t assign_exe_map_address( struct mapping *mapping )
+     {
+         start = 0x7ff600000000;
+         end   = 0x7ff800000000;
++#ifdef WINE_SERVER_INPROC
++        if (get_address_limit() < end) return 0;  /* small address space: the client finds a place */
++#endif
+         if (size >= end - start) return 0;
+         end -= size;
+     }
+diff --git a/server/process.c b/server/process.c
+index ee11f89..a583ee2 100644
+--- a/server/process.c
++++ b/server/process.c
+@@ -568,6 +568,11 @@ static void process_sigkill( void *private )
+     if (process->sigkill_delay >= TICKS_PER_SEC / 2)
+         signal = SIGKILL;
+ 
++#ifdef WINE_SERVER_INPROC
++    process->sigkill_timeout = NULL;
++    process_died( process );
++    return;
++#endif
+     if (!kill( process->unix_pid, signal ) && !signal)
+         process->sigkill_timeout = add_timeout_user( -process->sigkill_delay, process_sigkill, process );
+     else
+diff --git a/server/request.c b/server/request.c
+index 5135ed5..6790242 100644
+--- a/server/request.c
++++ b/server/request.c
+@@ -624,7 +624,7 @@ static char *create_server_dir( int force )
+     if (asprintf( &base_dir, "%s/.wineserver", config_dir ) == -1)
+         fatal_error( "out of memory\n" );
+ #else
+-    if (asprintf( &base_dir, "/tmp/.wine-%u", getuid() ) == -1)
++    if (asprintf( &base_dir, "%s/.wine-%u", getenv( "WINESERVERDIR" ) ? getenv( "WINESERVERDIR" ) : "/tmp", getuid() ) == -1)
+         fatal_error( "out of memory\n" );
+ #endif
+     create_dir( base_dir, &st2 );
+diff --git a/server/signal.c b/server/signal.c
+index 0b38e23..988e32d 100644
+--- a/server/signal.c
++++ b/server/signal.c
+@@ -254,6 +254,9 @@ void init_signals(void)
+     if (!(handler_sigchld = create_handler( sigchld_callback ))) goto error;
+     if (!(handler_sigio   = create_handler( sigio_callback ))) goto error;
+ 
++#ifdef WINE_SERVER_INPROC
++    return;
++#endif
+     sigemptyset( &blocked_sigset );
+     sigaddset( &blocked_sigset, SIGCHLD );
+     sigaddset( &blocked_sigset, SIGHUP );
+diff --git a/server/unicode.c b/server/unicode.c
+index fb28837..201abf3 100644
+--- a/server/unicode.c
++++ b/server/unicode.c
+@@ -279,6 +279,9 @@ static char *get_nls_dir(void)
+ {
+     char *p, *dir, *ret;
+ 
++#ifdef WINE_SERVER_INPROC
++    return getenv( "WINESERVERNLS" );
++#endif
+ #if defined(__linux__) || defined(__FreeBSD_kernel__) || defined(__NetBSD__)
+     dir = realpath( "/proc/self/exe", NULL );
+ #elif defined (__FreeBSD__) || defined(__DragonFly__)

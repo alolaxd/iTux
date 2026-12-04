@@ -1,0 +1,783 @@
+diff --git a/meson.build b/meson.build
+index e10c901..21b3eba 100644
+--- a/meson.build
++++ b/meson.build
+@@ -116,12 +116,12 @@ xcrun = find_program('xcrun')
+ 
+ metalir_generator = generator(xcrun,
+   output    : [ '@BASENAME@.air'],
+-  arguments : [ '-sdk', 'macosx', 'metal', '-o', '@OUTPUT@', '-c', '@INPUT@', '@EXTRA_ARGS@'],
++  arguments : [ '-sdk', get_option('shader_sdk'), 'metal', '-o', '@OUTPUT@', '-c', '@INPUT@', '@EXTRA_ARGS@'],
+ )
+ 
+ metallib_generator = generator(xcrun,
+   output    : [ '@BASENAME@.metallib'],
+-  arguments : [ '-sdk', 'macosx', 'metallib', '-o', '@OUTPUT@', '@INPUT@'],
++  arguments : [ '-sdk', get_option('shader_sdk'), 'metallib', '-o', '@OUTPUT@', '@INPUT@'],
+ )
+ 
+ xxd = find_program('xxd')
+diff --git a/meson.options b/meson.options
+index 715b176..76427a1 100644
+--- a/meson.options
++++ b/meson.options
+@@ -8,4 +8,5 @@ option('wine_builtin_dll', type : 'boolean', value : true)
+ option('enable_tests', type : 'boolean', value : false)
+ option('enable_nvapi', type : 'boolean', value : false)
+ option('enable_nvngx', type : 'boolean', value : false)
+-option('enable_d3d12', type : 'boolean', value : false)
+\ No newline at end of file
++option('enable_d3d12', type : 'boolean', value : false)
++option('shader_sdk', type : 'string', value : 'macosx', description : 'SDK the built-in Metal shaders are compiled for (macosx or iphoneos)')
+diff --git a/src/airconv/airconv_context.cpp b/src/airconv/airconv_context.cpp
+index ffa2596..b4dad8a 100644
+--- a/src/airconv/airconv_context.cpp
++++ b/src/airconv/airconv_context.cpp
+@@ -39,7 +39,13 @@ namespace dxmt {
+ 
+ void initializeModule(llvm::Module &M) {
+   M.setSourceFileName("airconv_generated.metal");
+-  M.setTargetTriple("air64-apple-macosx14.0.0");
++  
++#ifdef ITUX_IOS
++    M.setTargetTriple("air64-apple-ios17.0.0");
++#else
++    M.setTargetTriple("air64-apple-macosx14.0.0");
++#endif
++
+   M.setDataLayout(
+     "e-p:64:64:64-i1:8:8-i8:8:8-i16:16:16-i32:32:32-i64:64:64-f32:32:32-f64:"
+     "64:64-v16:16:16-v24:32:32-v32:32:32-v48:64:64-v64:64:64-v96:128:128-"
+diff --git a/src/airconv/dxbc_converter.cpp b/src/airconv/dxbc_converter.cpp
+index ce009f9..45bb8ae 100644
+--- a/src/airconv/dxbc_converter.cpp
++++ b/src/airconv/dxbc_converter.cpp
+@@ -212,7 +212,13 @@ void setup_metal_version(llvm::Module &module, SM50_SHADER_METAL_VERSION metal_v
+     airLangVersion->addOperand(MDTuple::get(
+         context, {createString("Metal"), createUnsignedInteger(3), createUnsignedInteger(2), createUnsignedInteger(0)}
+     ));
++    
++#ifdef ITUX_IOS
++    module.setTargetTriple("air64-apple-ios18.0.0");
++#else
+     module.setTargetTriple("air64-apple-macosx15.0.0");
++#endif
++
+     break;
+   }
+   default: {
+diff --git a/src/airconv/meson.build b/src/airconv/meson.build
+index 6133d85..41a8f99 100644
+--- a/src/airconv/meson.build
++++ b/src/airconv/meson.build
+@@ -75,7 +75,7 @@ airconv_shaders = [
+ 
+ airconv_shaders_ir = metalir_generator.process(
+   airconv_shaders,
+-  extra_args: ['-std=metal3.1', '--target=air64-apple-macos14.0'],
++  extra_args: ['-std=metal3.1', get_option('shader_sdk') == 'iphoneos' ? '--target=air64-apple-ios17.0' : '--target=air64-apple-macos14.0'],
+ )
+ airconv_shaders_header = hexdump_generator.process(airconv_shaders_ir)
+ 
+diff --git a/src/airconv/metallib_writer.cpp b/src/airconv/metallib_writer.cpp
+index 3424b51..d62034a 100644
+--- a/src/airconv/metallib_writer.cpp
++++ b/src/airconv/metallib_writer.cpp
+@@ -391,12 +391,19 @@ void MetallibWriter::Write(const llvm::Module &module, raw_ostream &OS) {
+   header.BitcodeSize = bitcode.size();
+ 
+   header.Type = FileType::MTLBType_Executable; // executable
+-  header.Platform = Platform::MTLBPlatform_macOS;
+   header.VersionMajor = 2;
+   header.VersionMinor = 7;
++#ifdef ITUX_IOS
++  header.Platform = Platform::MTLBPlatform_iOS;
++  header.OS = OS::MTLBOS_iOS;
++  header.OSVersionMajor = 17;
++  header.OSVersionMinor = 0;
++#else
++  header.Platform = Platform::MTLBPlatform_macOS;
+   header.OS = OS::MTLBOS_macOS;
+   header.OSVersionMajor = 14;
+   header.OSVersionMinor = 4;
++#endif
+ 
+   // write to stream
+   OS << value(header);
+diff --git a/src/airconv/metallib_writer.hpp b/src/airconv/metallib_writer.hpp
+index e51a29d..dd51f59 100644
+--- a/src/airconv/metallib_writer.hpp
++++ b/src/airconv/metallib_writer.hpp
+@@ -25,7 +25,7 @@ enum class MTLBFourCC : uint32_t {
+ 
+ const uint32_t MTLB_Magic = MTLB_FOURCC('M', 'T', 'L', 'B');
+ 
+-enum class Platform : uint16_t { MTLBPlatform_macOS = 0x8001 };
++enum class Platform : uint16_t { MTLBPlatform_macOS = 0x8001, MTLBPlatform_iOS = 0x0001 };
+ 
+ enum class FileType : uint8_t {
+   MTLBType_Executable = 0x00,
+@@ -33,6 +33,7 @@ enum class FileType : uint8_t {
+ 
+ enum class OS : uint8_t {
+   MTLBOS_macOS = 0x81,
++  MTLBOS_iOS = 0x82,
+ };
+ 
+ typedef struct __attribute__((packed)) {
+diff --git a/src/d3d10/meson.build b/src/d3d10/meson.build
+index f0bdbe8..73de089 100644
+--- a/src/d3d10/meson.build
++++ b/src/d3d10/meson.build
+@@ -9,7 +9,7 @@ d3d10_link_depends = []
+ 
+ d3d10core_dll = shared_library('d3d10core', d3d10core_src, d3d10core_res,
+   name_prefix         : '',
+-  dependencies        : [ d3d11_dep, dxgi_dep, util_dep ],
++  dependencies        : [ itux_cxa_dep, d3d11_dep, dxgi_dep, util_dep ],
+   include_directories : [ dxmt_include_path ],
+   install             : true,
+   install_dir         : windows_native_install_dir,
+diff --git a/src/d3d11/meson.build b/src/d3d11/meson.build
+index 4723852..b5f2c3a 100644
+--- a/src/d3d11/meson.build
++++ b/src/d3d11/meson.build
+@@ -44,7 +44,7 @@ d3d11_link_depends = []
+ 
+ d3d11_dll = shared_library('d3d11', d3d11_src, d3d10_src, d3d11_res,
+   name_prefix         : '',
+-  dependencies        : [ 
++  dependencies        : [ itux_cxa_dep, 
+     dxgi_dep, 
+     dxbc_parser_dep,
+     airconv_forward_dep,
+diff --git a/src/dxgi/meson.build b/src/dxgi/meson.build
+index acf8347..49b1a8d 100644
+--- a/src/dxgi/meson.build
++++ b/src/dxgi/meson.build
+@@ -13,7 +13,7 @@ dxgi_link_depends = []
+ 
+ dxgi_dll = shared_library('dxgi', dxgi_src, dxgi_res,
+   name_prefix         : '',
+-  dependencies        : [ dxmt_dep, util_dep, winemetal_dep ],
++  dependencies        : [ itux_cxa_dep, dxmt_dep, util_dep, winemetal_dep ],
+   include_directories : [ dxmt_include_path ],
+   install             : true,
+   install_dir         : windows_native_install_dir,
+diff --git a/src/dxmt/meson.build b/src/dxmt/meson.build
+index 9d5bfe2..ea5e2f1 100644
+--- a/src/dxmt/meson.build
++++ b/src/dxmt/meson.build
+@@ -29,7 +29,8 @@ dxmt_shaders = [
+   'dxmt_command.metal'
+ ]
+ 
+-dxmt_shaders_ir = metalir_generator.process(dxmt_shaders)
++dxmt_shaders_ir = metalir_generator.process(dxmt_shaders,
++  extra_args: get_option('shader_sdk') == 'iphoneos' ? ['-std=metal3.1', '--target=air64-apple-ios17.0'] : [])
+ 
+ dxmt_shaders_lib = metallib_generator.process(dxmt_shaders_ir)
+ 
+diff --git a/src/util/itux_cxa.cpp b/src/util/itux_cxa.cpp
+new file mode 100644
+index 0000000..e936a06
+--- /dev/null
++++ b/src/util/itux_cxa.cpp
+@@ -0,0 +1,45 @@
++/* iTux: libc++abi keeps its exception state in a thread_local, which the compiler reads through x18.
++   iOS clears x18, so the same storage is kept with Windows TLS. */
++#include <windows.h>
++#include <cstdlib>
++namespace {
++struct Globals { void *caught; unsigned int uncaught; };
++DWORD slot = TLS_OUT_OF_INDEXES;
++INIT_ONCE once = INIT_ONCE_STATIC_INIT;
++BOOL CALLBACK init(PINIT_ONCE, PVOID, PVOID *) { slot = TlsAlloc(); return TRUE; }
++Globals *get(bool create) {
++  InitOnceExecuteOnce(&once, init, nullptr, nullptr);
++  DWORD err = GetLastError();
++  auto *g = static_cast<Globals *>(TlsGetValue(slot));
++  if (!g && create && (g = static_cast<Globals *>(std::calloc(1, sizeof(Globals)))))
++    TlsSetValue(slot, g);
++  SetLastError(err);
++  return g;
++}
++}
++extern "C" void *__cxa_get_globals() { return get(true); }
++extern "C" void *__cxa_get_globals_fast() { return get(true); }
++
++/* The compiler's emulated thread_local, which the ARM64EC runtime library does not provide. */
++struct EmuTls { size_t size, align; union { uintptr_t index; void *addr; } object; void *init; };
++extern "C" void *__emutls_get_address(EmuTls *c) {
++  static SRWLOCK lock = SRWLOCK_INIT;
++  DWORD err = GetLastError();
++  uintptr_t i = __atomic_load_n(&c->object.index, __ATOMIC_ACQUIRE);
++  if (!i) {
++    AcquireSRWLockExclusive(&lock);
++    if (!(i = c->object.index)) __atomic_store_n(&c->object.index, i = (uintptr_t)TlsAlloc() + 1, __ATOMIC_RELEASE);
++    ReleaseSRWLockExclusive(&lock);
++  }
++  void *p = TlsGetValue((DWORD)(i - 1));
++  if (!p) {
++    /* freed only with the process, like the other thread data of these DLLs */
++    size_t al = c->align < 16 ? 16 : c->align;
++    char *m = static_cast<char *>(std::calloc(1, c->size + al));
++    p = reinterpret_cast<void *>((reinterpret_cast<uintptr_t>(m) + al - 1) & ~(uintptr_t)(al - 1));
++    if (c->init) __builtin_memcpy(p, c->init, c->size);
++    TlsSetValue((DWORD)(i - 1), p);
++  }
++  SetLastError(err);
++  return p;
++}
+diff --git a/src/util/meson.build b/src/util/meson.build
+index 93dd7bc..9044b02 100644
+--- a/src/util/meson.build
++++ b/src/util/meson.build
+@@ -46,3 +46,9 @@ util_dep = declare_dependency(
+   link_with           : [ util_lib ],
+   include_directories : [ include_directories('.') ],
+ )
++
++# iTux: kept apart so it is linked before libc++abi's own copy.
++if dxmt_crossbuild
++  itux_cxa_lib = static_library('itux_cxa', files('itux_cxa.cpp'))
++  itux_cxa_dep = declare_dependency(link_whole : [ itux_cxa_lib ])
++endif
+diff --git a/src/winemetal/unix/meson.build b/src/winemetal/unix/meson.build
+index 3f20c2b..23ba65e 100644
+--- a/src/winemetal/unix/meson.build
++++ b/src/winemetal/unix/meson.build
+@@ -15,7 +15,7 @@ endif
+ 
+ winemetal_unix_ld_args = [
+   '-Wl,-install_name,@rpath/winemetal.so',
+-  winemac_so, ntdll_so,
++  ntdll_so,
+   '-weak_framework', 'CoreFoundation', '-weak_framework', 'Metal',
+   '-framework', 'MetalFX', '-weak_framework', 'Foundation',
+   '-weak_framework', 'CoreGraphics', '-weak_framework', 'QuartzCore',
+diff --git a/src/winemetal/unix/winemetal_unix.c b/src/winemetal/unix/winemetal_unix.c
+index 2776e47..10899c4 100644
+--- a/src/winemetal/unix/winemetal_unix.c
++++ b/src/winemetal/unix/winemetal_unix.c
+@@ -1,13 +1,21 @@
+ #include <stdatomic.h>
+ #include <dlfcn.h>
++#include <TargetConditionals.h>
++#if TARGET_OS_IPHONE
++#import <UIKit/UIKit.h>
++#else
+ #import <Cocoa/Cocoa.h>
+ #import <ColorSync/ColorSync.h>
++#endif
+ #import <CoreFoundation/CFRunLoop.h>
+ #import <Metal/Metal.h>
+ #import <MetalFX/MetalFX.h>
+ #import <QuartzCore/QuartzCore.h>
+-#include "objc/objc-runtime.h"
++#include <objc/message.h>
++#include <objc/runtime.h>
++#if !TARGET_OS_IPHONE
+ #include <bootstrap.h>
++#endif
+ #include <mach/mach_port.h>
+ #define WINEMETAL_API
+ #include "../winemetal_thunks.h"
+@@ -17,6 +25,21 @@ typedef int NTSTATUS;
+ #define STATUS_SUCCESS 0
+ #define STATUS_UNSUCCESSFUL 0xC0000001
+ 
++/* iOS has no managed storage (shared memory is the same thing there) and no render-target barriers. */
++#if TARGET_OS_IPHONE || defined(ITUX_IOS)
++#define ITUX_OPTIONS(o) ((MTLResourceOptions)(((uint64_t)(o) & 0xf0) == 0x10 ? (uint64_t)(o) & ~(uint64_t)0xf0 : (uint64_t)(o)))
++#define ITUX_SCOPE(x) ((MTLBarrierScope)((uint64_t)(x) & 3))
++#else
++#define ITUX_OPTIONS(o) ((MTLResourceOptions)(o))
++#define ITUX_SCOPE(x) ((MTLBarrierScope)(x))
++#endif
++
++#if TARGET_OS_IPHONE
++#define ITUX_IS_MAIN(id) 1
++#else
++#define ITUX_IS_MAIN(id) ((id) == CGMainDisplayID())
++#endif
++
+ void
+ execute_on_main(dispatch_block_t block) {
+   if ([NSThread isMainThread]) {
+@@ -55,7 +78,11 @@ _NSArray_count(void *obj) {
+ static NTSTATUS
+ _MTLCopyAllDevices(void *obj) {
+   struct unixcall_generic_obj_ret *params = obj;
++#if TARGET_OS_IPHONE
++  params->ret = (obj_handle_t)[[NSArray alloc] initWithObjects:[MTLCreateSystemDefaultDevice() autorelease], nil];
++#else
+   params->ret = (obj_handle_t)MTLCopyAllDevices();
++#endif
+   return STATUS_SUCCESS;
+ }
+ 
+@@ -161,10 +188,10 @@ _MTLDevice_newBuffer(void *obj) {
+   if (info->memory.ptr) {
+     buffer = [device newBufferWithBytesNoCopy:info->memory.ptr
+                                        length:info->length
+-                                      options:(enum MTLResourceOptions)info->options
++                                      options:ITUX_OPTIONS(info->options)
+                                   deallocator:NULL];
+   } else {
+-    buffer = [device newBufferWithLength:info->length options:(enum MTLResourceOptions)info->options];
++    buffer = [device newBufferWithLength:info->length options:ITUX_OPTIONS(info->options)];
+     info->memory.ptr = [buffer storageMode] == MTLStorageModePrivate ? NULL : [buffer contents];
+   }
+   params->ret = (obj_handle_t)buffer;
+@@ -249,7 +276,7 @@ fill_texture_descriptor(MTLTextureDescriptor *desc, struct WMTTextureInfo *info)
+   desc.mipmapLevelCount = info->mipmap_level_count;
+   desc.sampleCount = info->sample_count;
+   desc.usage = (MTLTextureUsage)info->usage;
+-  desc.resourceOptions = (MTLResourceOptions)info->options;
++  desc.resourceOptions = ITUX_OPTIONS(info->options);
+ };
+ 
+ void
+@@ -632,8 +659,8 @@ _MTLDevice_newMeshRenderPipelineState(void *obj) {
+   descriptor.supportIndirectCommandBuffers = info->support_indirect_command_buffers;
+ 
+   MTLPipelineOption options = MTLPipelineOptionNone;
+-#if __MAC_OS_X_VERSION_MAX_ALLOWED >= 150000
+-  if (@available(macOS 15, *)) {
++#if __MAC_OS_X_VERSION_MAX_ALLOWED >= 150000 || __IPHONE_OS_VERSION_MAX_ALLOWED >= 180000
++  if (@available(macOS 15, iOS 18, *)) {
+     if (info->num_binary_archives_for_lookup && info->binary_archives_for_lookup.ptr)
+       descriptor.binaryArchives = [NSArray arrayWithObjects:(id<MTLBinaryArchive> *)info->binary_archives_for_lookup.ptr
+                                                       count:info->num_binary_archives_for_lookup];
+@@ -646,8 +673,8 @@ _MTLDevice_newMeshRenderPipelineState(void *obj) {
+                                                                                                reflection:nil
+                                                                                                     error:&err];
+   params->ret_error = (obj_handle_t)[err retain];
+-#if __MAC_OS_X_VERSION_MAX_ALLOWED >= 150000
+-  if (@available(macOS 15, *)) {
++#if __MAC_OS_X_VERSION_MAX_ALLOWED >= 150000 || __IPHONE_OS_VERSION_MAX_ALLOWED >= 180000
++  if (@available(macOS 15, iOS 18, *)) {
+     if (!err && info->binary_archive_for_serialization) {
+       [(id<MTLBinaryArchive>)info->binary_archive_for_serialization
+           addMeshRenderPipelineFunctionsWithDescriptor:descriptor
+@@ -868,7 +895,7 @@ _MTLComputeCommandEncoder_encodeCommands(void *obj) {
+     }
+     case WMTComputeCommandMemoryBarrier: {
+       struct wmtcmd_compute_memory_barrier *body = (struct wmtcmd_compute_memory_barrier *)next;
+-      [encoder memoryBarrierWithScope:(MTLBarrierScope)body->scope];
++      [encoder memoryBarrierWithScope:ITUX_SCOPE(body->scope)];
+       break;
+     }    
+     case WMTComputeCommandExecuteCommandsInBuffer: {
+@@ -1082,7 +1109,7 @@ _MTLRenderCommandEncoder_encodeCommands(void *obj) {
+     }
+     case WMTRenderCommandMemoryBarrier: {
+       struct wmtcmd_render_memory_barrier *body = (struct wmtcmd_render_memory_barrier *)next;
+-      [encoder memoryBarrierWithScope:(MTLBarrierScope)body->scope
++      [encoder memoryBarrierWithScope:ITUX_SCOPE(body->scope)
+                           afterStages:(MTLRenderStages)body->stages_after
+                          beforeStages:(MTLRenderStages)body->stages_before];
+       break;
+@@ -1296,7 +1323,9 @@ _MTLTexture_replaceRegion(void *obj) {
+ static NTSTATUS
+ _MTLBuffer_didModifyRange(void *obj) {
+   struct unixcall_generic_obj_uint64_uint64_ret *params = obj;
++#if !TARGET_OS_IPHONE
+   [(id<MTLBuffer>)params->handle didModifyRange:NSMakeRange(params->arg, params->ret)];
++#endif
+   return STATUS_SUCCESS;
+ }
+ 
+@@ -1433,15 +1462,15 @@ _MTLDevice_newTemporalScaler(void *obj) {
+   desc.inputContentMaxScale = info->input_content_max_scale;
+   desc.inputContentMinScale = info->input_content_min_scale;
+   desc.inputContentPropertiesEnabled = info->input_content_properties_enabled;
+-  #if __MAC_OS_X_VERSION_MAX_ALLOWED >= 150000
+-  if (@available(macOS 15, *)) {
++  #if __MAC_OS_X_VERSION_MAX_ALLOWED >= 150000 || __IPHONE_OS_VERSION_MAX_ALLOWED >= 180000
++  if (@available(macOS 15, iOS 18, *)) {
+     desc.requiresSynchronousInitialization = info->requires_synchronous_initialization;
+   }
+   #endif
+   desc.autoExposureEnabled = info->auto_exposure;
+ 
+   struct sigaction old_action[sizeof(SIGNALS) / sizeof(int)], new_action;
+-  if (@available(macOS 16, *)) {} else {
++  if (@available(macOS 16, iOS 19, *)) {} else {
+     new_action.sa_handler = temp_handler;
+     sigemptyset(&new_action.sa_mask);
+     new_action.sa_flags = 0;
+@@ -1451,7 +1480,7 @@ _MTLDevice_newTemporalScaler(void *obj) {
+ 
+   params->ret = (obj_handle_t)[desc newTemporalScalerWithDevice:(id<MTLDevice>)params->device];
+ 
+-  if (@available(macOS 16, *)) {} else {
++  if (@available(macOS 16, iOS 19, *)) {} else {
+     for (unsigned int i = 0; i < sizeof(SIGNALS) / sizeof(int); i++)
+       sigaction(SIGNALS[i], &old_action[i], NULL);
+   }
+@@ -1630,7 +1659,9 @@ _MetalLayer_setProps(void *obj) {
+     layer.opaque = props->opaque;
+     layer.framebufferOnly = props->framebuffer_only;
+     layer.contentsScale = props->contents_scale;
++#if !TARGET_OS_IPHONE
+     layer.displaySyncEnabled = props->display_sync_enabled;
++#endif
+     layer.drawableSize = CGSizeMake(props->drawable_width, props->drawable_height);
+     layer.pixelFormat = to_metal_pixel_format(props->pixel_format);
+   });
+@@ -1646,94 +1677,39 @@ _MetalLayer_getProps(void *obj) {
+   props->opaque = layer.opaque;
+   props->framebuffer_only = layer.framebufferOnly;
+   props->contents_scale = layer.contentsScale;
++#if TARGET_OS_IPHONE
++  props->display_sync_enabled = true;
++#else
+   props->display_sync_enabled = layer.displaySyncEnabled;
++#endif
+   props->drawable_height = layer.drawableSize.height;
+   props->drawable_width = layer.drawableSize.width;
+   props->pixel_format = layer.pixelFormat;
+   return STATUS_SUCCESS;
+ }
+ 
+-typedef struct macdrv_opaque_metal_device *macdrv_metal_device;
+-typedef struct macdrv_opaque_metal_view *macdrv_metal_view;
+-typedef struct macdrv_opaque_metal_layer *macdrv_metal_layer;
+-typedef struct macdrv_opaque_view *macdrv_view;
+-typedef struct macdrv_opaque_window *macdrv_window;
+-typedef struct macdrv_opaque_window_data *macdrv_window_data;
+-typedef struct opaque_window_surface *window_surface;
+-typedef struct opaque_HWND *HWND;
+-struct macdrv_win_data {
+-  HWND hwnd; /* hwnd that this private data belongs to */
+-  macdrv_window cocoa_window;
+-  macdrv_view cocoa_view;
+-  macdrv_view client_cocoa_view;
+-};
+-
+-struct macdrv_functions_t {
+-  void (*macdrv_init_display_devices)(BOOL);
+-  struct macdrv_win_data *(*get_win_data)(HWND hwnd);
+-  void (*release_win_data)(struct macdrv_win_data *data);
+-  macdrv_window (*macdrv_get_cocoa_window)(HWND hwnd, BOOL require_on_screen);
+-  macdrv_metal_device (*macdrv_create_metal_device)(void);
+-  void (*macdrv_release_metal_device)(macdrv_metal_device d);
+-  macdrv_metal_view (*macdrv_view_create_metal_view)(macdrv_view v, macdrv_metal_device d);
+-  macdrv_metal_layer (*macdrv_view_get_metal_layer)(macdrv_metal_view v);
+-  void (*macdrv_view_release_metal_view)(macdrv_metal_view v);
+-  void (*on_main_thread)(dispatch_block_t b);
+-};
++/* iTux: the app owns the window. It returns a CAMetalLayer for a Windows window. */
++typedef void *(*itux_create_layer_fn)(uintptr_t hwnd, void *device, void **view);
++typedef void (*itux_release_layer_fn)(void *view);
+ 
+ static NTSTATUS
+ _CreateMetalViewFromHWND(void *obj) {
+   struct unixcall_create_metal_view_from_hwnd *params = obj;
+-
+-  struct macdrv_win_data *(*pfn_get_win_data)(HWND hwnd) = NULL;
+-  void (*pfn_release_win_data)(struct macdrv_win_data *data) = NULL;
+-  macdrv_metal_view (*pfn_macdrv_view_create_metal_view)(macdrv_view v, macdrv_metal_device d) = NULL;
+-  macdrv_metal_layer (*pfn_macdrv_view_get_metal_layer)(macdrv_metal_view v) = NULL;
+-
+-  struct macdrv_functions_t *macdrv_functions;
+-  if ((macdrv_functions = dlsym(RTLD_DEFAULT, "macdrv_functions"))) {
+-    pfn_get_win_data = macdrv_functions->get_win_data;
+-    pfn_release_win_data = macdrv_functions->release_win_data;
+-    pfn_macdrv_view_create_metal_view = macdrv_functions->macdrv_view_create_metal_view;
+-    pfn_macdrv_view_get_metal_layer = macdrv_functions->macdrv_view_get_metal_layer;
+-  } else {
+-    pfn_get_win_data = dlsym(RTLD_DEFAULT, "get_win_data");
+-    pfn_release_win_data = dlsym(RTLD_DEFAULT, "release_win_data");
+-    pfn_macdrv_view_create_metal_view = dlsym(RTLD_DEFAULT, "macdrv_view_create_metal_view");
+-    pfn_macdrv_view_get_metal_layer = dlsym(RTLD_DEFAULT, "macdrv_view_get_metal_layer");
+-  }
+-
+-  if (pfn_get_win_data && pfn_release_win_data && pfn_macdrv_view_create_metal_view &&
+-      pfn_macdrv_view_get_metal_layer) {
+-    struct macdrv_win_data *win_data = pfn_get_win_data((HWND)params->hwnd);
+-    macdrv_metal_view view =
+-        pfn_macdrv_view_create_metal_view(win_data->client_cocoa_view, (macdrv_metal_device)params->device);
++  itux_create_layer_fn create = (itux_create_layer_fn)dlsym(RTLD_DEFAULT, "itux_create_metal_layer");
++  if (create) {
++    void *view = NULL;
++    params->ret_layer = (obj_handle_t)create((uintptr_t)params->hwnd, (void *)params->device, &view);
+     params->ret_view = (obj_handle_t)view;
+-    if (view) {
+-      params->ret_layer = (obj_handle_t)pfn_macdrv_view_get_metal_layer(view);
+-    }
+-    pfn_release_win_data(win_data);
+   }
+-
+   return STATUS_SUCCESS;
+ }
+ 
+ static NTSTATUS
+ _ReleaseMetalView(void *obj) {
+   struct unixcall_generic_obj_noret *params = obj;
+-
+-  void (*pfn_macdrv_view_release_metal_view)(macdrv_metal_view v) = NULL;
+-
+-  struct macdrv_functions_t *macdrv_functions;
+-  if ((macdrv_functions = dlsym(RTLD_DEFAULT, "macdrv_functions"))) {
+-    pfn_macdrv_view_release_metal_view = macdrv_functions->macdrv_view_release_metal_view;
+-  } else {
+-    pfn_macdrv_view_release_metal_view = dlsym(RTLD_DEFAULT, "macdrv_view_release_metal_view");
+-  }
+-
+-  if (pfn_macdrv_view_release_metal_view)
+-    pfn_macdrv_view_release_metal_view((macdrv_metal_view)params->handle);
+-
++  itux_release_layer_fn release = (itux_release_layer_fn)dlsym(RTLD_DEFAULT, "itux_release_metal_layer");
++  if (release)
++    release((void *)params->handle);
+   return STATUS_SUCCESS;
+ }
+ 
+@@ -1855,7 +1831,9 @@ _MTLCommandEncoder_setLabel(void *args) {
+ static NTSTATUS
+ _MTLDevice_setShouldMaximizeConcurrentCompilation(void *args) {
+   struct unixcall_generic_obj_uint64_noret *params = args;
++#if !TARGET_OS_IPHONE && !defined(ITUX_IOS)   /* macOS only */
+   [(id<MTLDevice>)params->handle setShouldMaximizeConcurrentCompilation:(BOOL)params->arg];
++#endif
+   return STATUS_SUCCESS;
+ }
+ 
+@@ -2283,6 +2261,35 @@ _MetalLayer_setColorSpace(void *obj) {
+   return STATUS_SUCCESS;
+ }
+ 
++#if TARGET_OS_IPHONE
++static NTSTATUS
++_WMTGetPrimaryDisplayId(void *obj) {
++  ((struct unixcall_generic_obj_ret *)obj)->ret = 1;
++  return STATUS_SUCCESS;
++}
++
++static NTSTATUS
++_WMTGetSecondaryDisplayId(void *obj) {
++  ((struct unixcall_generic_obj_ret *)obj)->ret = 0;
++  return STATUS_SUCCESS;
++}
++
++static NTSTATUS
++_WMTGetDisplayDescription(void *obj) {
++  struct unixcall_generic_obj_ptr_noret *params = obj;
++  struct WMTDisplayDescription *desc_out = params->arg.ptr;
++  /* Display P3, the gamut of every device this runs on; HDR values come with the window. */
++  desc_out->red_primaries[0] = 0.680f, desc_out->red_primaries[1] = 0.320f;
++  desc_out->green_primaries[0] = 0.265f, desc_out->green_primaries[1] = 0.690f;
++  desc_out->blue_primaries[0] = 0.150f, desc_out->blue_primaries[1] = 0.060f;
++  desc_out->white_points[0] = 0.3127f, desc_out->white_points[1] = 0.3290f;
++  desc_out->maximum_edr_color_component_value = 1.0;
++  desc_out->maximum_reference_edr_color_component_value = 0.0;
++  desc_out->maximum_potential_edr_color_component_value = 1.0;
++  return STATUS_SUCCESS;
++}
++
++#else
+ static NTSTATUS
+ _WMTGetPrimaryDisplayId(void *obj) {
+   struct unixcall_generic_obj_ret *params = obj;
+@@ -2407,6 +2414,8 @@ _WMTGetDisplayDescription(void *obj) {
+   return STATUS_SUCCESS;
+ }
+ 
++#endif
++
+ struct DisplaySetting {
+   uint64_t version;
+   enum WMTColorSpace colorspace;
+@@ -2423,6 +2432,7 @@ _MetalLayer_getEDRValue(void *obj) {
+   value->maximum_edr_color_component_value = 1.0;
+   value->maximum_potential_edr_color_component_value = 1.0;
+ 
++#if !TARGET_OS_IPHONE
+   if (![layer.delegate isKindOfClass:NSView.class])
+     return STATUS_SUCCESS;
+ 
+@@ -2439,6 +2449,7 @@ _MetalLayer_getEDRValue(void *obj) {
+       layer.wantsExtendedDynamicRangeContent ? screen.maximumExtendedDynamicRangeColorComponentValue : 1.0;
+   value->maximum_potential_edr_color_component_value = screen.maximumPotentialExtendedDynamicRangeColorComponentValue;
+ 
++#endif
+   return STATUS_SUCCESS;
+ }
+ 
+@@ -2463,10 +2474,10 @@ _MTLLibrary_newFunctionWithConstants(void *obj) {
+ static NTSTATUS
+ _WMTQueryDisplaySetting(void *obj) {
+   struct unixcall_query_display_setting *params = obj;
+-  CGDirectDisplayID display_id = params->display_id;
++  uint32_t display_id = params->display_id;
+   struct WMTHDRMetadata *value = params->hdr_metadata.ptr;
+   params->ret = false;
+-  struct DisplaySetting *setting = &g_display_settings[display_id == CGMainDisplayID()];
++  struct DisplaySetting *setting = &g_display_settings[ITUX_IS_MAIN(display_id)];
+   if (setting->version) {
+     *value = setting->hdr_metadata;
+     params->colorspace = setting->colorspace;
+@@ -2478,9 +2489,9 @@ _WMTQueryDisplaySetting(void *obj) {
+ static NTSTATUS
+ _WMTUpdateDisplaySetting(void *obj) {
+   struct unixcall_update_display_setting *params = obj;
+-  CGDirectDisplayID display_id = params->display_id;
++  uint32_t display_id = params->display_id;
+   const struct WMTHDRMetadata *value = params->hdr_metadata.ptr;
+-  struct DisplaySetting *setting = &g_display_settings[display_id == CGMainDisplayID()];
++  struct DisplaySetting *setting = &g_display_settings[ITUX_IS_MAIN(display_id)];
+   if (value) {
+     setting->hdr_metadata = *value;
+     setting->colorspace = params->colorspace;
+@@ -2491,6 +2502,20 @@ _WMTUpdateDisplaySetting(void *obj) {
+   return STATUS_SUCCESS;
+ }
+ 
++#if TARGET_OS_IPHONE
++static NTSTATUS
++_WMTQueryDisplaySettingForLayer(void *obj) {
++  struct unixcall_query_display_setting_for_layer *params = obj;
++  struct DisplaySetting *setting = &g_display_settings[1];
++  *(struct WMTHDRMetadata *)params->hdr_metadata.ptr = setting->hdr_metadata;
++  params->version = setting->version;
++  params->colorspace = setting->colorspace;
++  params->edr_value.maximum_edr_color_component_value = 1.0;
++  params->edr_value.maximum_potential_edr_color_component_value = 1.0;
++  return STATUS_SUCCESS;
++}
++
++#else
+ static NTSTATUS
+ _WMTQueryDisplaySettingForLayer(void *obj) {
+   struct unixcall_query_display_setting_for_layer *params = obj;
+@@ -2525,6 +2550,8 @@ _WMTQueryDisplaySettingForLayer(void *obj) {
+   return STATUS_SUCCESS;
+ }
+ 
++#endif
++
+ static NTSTATUS
+ _MTLCommandBuffer_encodeWaitForEvent(void *obj) {
+   struct unixcall_generic_obj_obj_uint64_noret *params = obj;
+@@ -2656,8 +2683,10 @@ static NTSTATUS
+ _MTLBuffer_updateContents(void *obj) {
+   struct unixcall_mtlbuffer_updatecontents *params = obj;
+   memcpy((void *)((char *)[(id<MTLBuffer>)params->buffer contents] + params->offset), params->data.ptr, params->length);
++#if !TARGET_OS_IPHONE
+   if ([(id<MTLBuffer>)params->buffer storageMode] == MTLStorageModeManaged)
+     [(id<MTLBuffer>)params->buffer didModifyRange:NSMakeRange(params->offset, params->length)];
++#endif
+   return STATUS_SUCCESS;
+ }
+ 
+@@ -2665,7 +2694,11 @@ static NTSTATUS
+ _WMTGetOSVersion(void *obj) {
+   struct unixcall_get_os_version *params = obj;
+   NSOperatingSystemVersion version = [NSProcessInfo processInfo].operatingSystemVersion;
++#if TARGET_OS_IPHONE
++  params->ret_major = version.majorVersion < 26 ? version.majorVersion - 3 : version.majorVersion;
++#else
+   params->ret_major = version.majorVersion;
++#endif
+   params->ret_minor = version.minorVersion;
+   params->ret_patch = version.patchVersion;
+   return STATUS_SUCCESS;
+@@ -2748,6 +2781,24 @@ _MTLDevice_newSharedTexture(void *obj) {
+   return STATUS_SUCCESS;
+ }
+ 
++#if TARGET_OS_IPHONE
++/* All Windows processes are one task: the app keeps the names (each process has its own copy of this library). */
++static NTSTATUS
++_WMTBootstrapRegister(void *obj) {
++  struct unixcall_bootstrap *params = obj;
++  int (*reg)(const char *, mach_port_t) = dlsym(RTLD_DEFAULT, "itux_port_register");
++  return reg && !reg(params->name, params->mach_port) ? STATUS_SUCCESS : STATUS_UNSUCCESSFUL;
++}
++
++static NTSTATUS
++_WMTBootstrapLookUp(void *obj) {
++  struct unixcall_bootstrap *params = obj;
++  mach_port_t (*find)(const char *) = dlsym(RTLD_DEFAULT, "itux_port_find");
++  params->mach_port = find ? find(params->name) : 0;
++  return params->mach_port ? STATUS_SUCCESS : STATUS_UNSUCCESSFUL;
++}
++
++#else
+ /* Private API to register a mach port with the bootstrap server */
+ extern kern_return_t bootstrap_register2(mach_port_t bp, name_t service_name, mach_port_t sp, int flags);
+ 
+@@ -2778,6 +2829,8 @@ _WMTBootstrapLookUp(void *obj) {
+   return ret;
+ }
+ 
++#endif
++
+ @protocol MTLDeviceSPI <MTLDevice>
+ 
+ - (id<MTLSharedEvent>)newSharedEventWithMachPort:(mach_port_t)machPort;
+@@ -2935,8 +2988,8 @@ _MTLDevice_newTileRenderPipelineState(void *obj) {
+   descriptor.tileFunction = (id<MTLFunction>)info->tile_function;
+ 
+   MTLPipelineOption options = MTLPipelineOptionNone;
+-#if __MAC_OS_X_VERSION_MAX_ALLOWED >= 150000
+-  if (@available(macOS 15, *)) {
++#if __MAC_OS_X_VERSION_MAX_ALLOWED >= 150000 || __IPHONE_OS_VERSION_MAX_ALLOWED >= 180000
++  if (@available(macOS 15, iOS 18, *)) {
+     if (info->num_binary_archives_for_lookup && info->binary_archives_for_lookup.ptr)
+       descriptor.binaryArchives = [NSArray arrayWithObjects:(id<MTLBinaryArchive> *)info->binary_archives_for_lookup.ptr
+                                                       count:info->num_binary_archives_for_lookup];
+@@ -2949,8 +3002,8 @@ _MTLDevice_newTileRenderPipelineState(void *obj) {
+                                                                                                reflection:nil
+                                                                                                     error:&err];
+   params->ret_error = (obj_handle_t)[err retain];
+-#if __MAC_OS_X_VERSION_MAX_ALLOWED >= 150000
+-  if (@available(macOS 15, *)) {
++#if __MAC_OS_X_VERSION_MAX_ALLOWED >= 150000 || __IPHONE_OS_VERSION_MAX_ALLOWED >= 180000
++  if (@available(macOS 15, iOS 18, *)) {
+     if (!err && info->binary_archive_for_serialization) {
+       [(id<MTLBinaryArchive>)info->binary_archive_for_serialization
+           addTileRenderPipelineFunctionsWithDescriptor:descriptor
+@@ -3021,7 +3074,7 @@ _MTLDevice_newHeap(void *obj) {
+   id<MTLDevice> device = (id<MTLDevice>)params->device;
+   struct WMTHeapInfo const *info = params->info.ptr;
+   MTLHeapDescriptor *desc = [[MTLHeapDescriptor alloc] init];
+-  desc.resourceOptions = (MTLResourceOptions)info->options;
++  desc.resourceOptions = ITUX_OPTIONS(info->options);
+   desc.sparsePageSize = (MTLSparsePageSize)info->sparse_page_size;
+   desc.type = (MTLHeapType)info->type;
+   desc.size = info->size;
+@@ -3037,7 +3090,7 @@ _MTLDevice_heapBufferSizeAndAlign(void *obj) {
+   struct unixcall_mtldevice_heapbuffersizeandalign *params = obj;
+   id<MTLDevice> device = (id<MTLDevice>)params->device;
+   MTLSizeAndAlign ret =
+-      [device heapBufferSizeAndAlignWithLength:params->length options:(MTLResourceOptions)params->options];
++      [device heapBufferSizeAndAlignWithLength:params->length options:ITUX_OPTIONS(params->options)];
+   params->ret_size = ret.size;
+   params->ret_align = ret.align;
+   return STATUS_SUCCESS;
+@@ -3064,10 +3117,10 @@ _MTLHeap_newBuffer(void *obj) {
+   struct WMTBufferInfo *info = params->info.ptr;
+   id<MTLBuffer> buffer;
+   if (~params->offset == 0)
+-    buffer = [heap newBufferWithLength:info->length options:(enum MTLResourceOptions)info->options];
++    buffer = [heap newBufferWithLength:info->length options:ITUX_OPTIONS(info->options)];
+   else
+     buffer =
+-        [heap newBufferWithLength:info->length options:(enum MTLResourceOptions)info->options offset:params->offset];
++        [heap newBufferWithLength:info->length options:ITUX_OPTIONS(info->options) offset:params->offset];
+   info->memory.ptr = [heap storageMode] == MTLStorageModePrivate ? NULL : [buffer contents];
+ 
+   params->ret = (obj_handle_t)buffer;
+@@ -3133,7 +3186,7 @@ _MTLDevice_newIndirectCommandBuffer(void *obj) {
+   id<MTLIndirectCommandBuffer> icb =
+       [device newIndirectCommandBufferWithDescriptor:desc
+                                      maxCommandCount:params->max_count
+-                                             options:(MTLResourceOptions)params->options];
++                                             options:ITUX_OPTIONS(params->options)];
+   params->ret = (obj_handle_t)icb;
+   info->gpu_resource_id = [icb gpuResourceID]._impl;
+   [desc release];
