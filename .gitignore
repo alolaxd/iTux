@@ -1,0 +1,9 @@
+build/
+.DS_Store
+DerivedData/
+xcuserdata/
+iTux.xcodeproj/
+App/Info.plist
+Docs/original-spec.md
+unix/
+*.part
