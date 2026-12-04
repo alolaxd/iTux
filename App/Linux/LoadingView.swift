@@ -7,8 +7,8 @@ struct LoadingView: View {
     let status: BootStatus
     let log: String
     @State private var showLog = false
-    @State private var quote = LoadingQuotes.all.randomElement()!
-    private let quoteTimer = Timer.publish(every: 6, on: .main, in: .common).autoconnect()
+    @State private var tip = LoadingTips.all.randomElement()!
+    private let tipTimer = Timer.publish(every: 6, on: .main, in: .common).autoconnect()
 
     var body: some View {
         VStack(spacing: 0) {
@@ -30,9 +30,11 @@ struct LoadingView: View {
                     ProgressView(value: fraction).tint(Spinner.blue).frame(width: 220)
                 }
                 if !status.failed {
-                    Text(quote).font(.footnote).italic().foregroundStyle(.white.opacity(0.4))
-                        .multilineTextAlignment(.center).id(quote)
+                    (Text(Image(systemName: "lightbulb")) + Text("  Tip: ").fontWeight(.semibold) + Text(tip))
+                        .font(.footnote).foregroundStyle(.white.opacity(0.5))
+                        .multilineTextAlignment(.center).id(tip)
                         .transition(.opacity)
+                        .padding(.top, 6)
                 }
             }
             .padding(.horizontal, 32)
@@ -44,9 +46,9 @@ struct LoadingView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(red: 0.114, green: 0.133, blue: 0.149))
-        .onReceive(quoteTimer) { _ in
+        .onReceive(tipTimer) { _ in
             withAnimation(.easeInOut(duration: 0.5)) {
-                quote = LoadingQuotes.all.filter { $0 != quote }.randomElement()!
+                tip = LoadingTips.all.filter { $0 != tip }.randomElement()!
             }
         }
         .onAppear { if status.failed { showLog = true } }
@@ -86,7 +88,7 @@ struct Spinner: View {
     }
 
     static func angle(at t: Double) -> Double {
-        let slow = 1.8, fast = 0.75, speed = 90.0, burst = 450.0      // seconds, degrees/second, degrees
+        let slow = 1.4, fast = 0.7, speed = 260.0, burst = 450.0     // seconds, degrees/second, degrees
         let period = slow + fast
         let cycles = (t / period).rounded(.down)
         let c = t - cycles * period

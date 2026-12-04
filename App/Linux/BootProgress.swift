@@ -79,27 +79,31 @@ private extension String {
     var capitalizedFirst: String { prefix(1).uppercased() + dropFirst() }
 }
 
-enum LoadingQuotes {
+enum LoadingTips {
     static let all = [
-        "Teaching a penguin to use a touchscreen",
-        "Asking Fedora nicely to share the iPad",
-        "Downloading more RAM (not really)",
-        "Convincing the kernel it lives in a real computer",
-        "Your iPad called, it wants to be a PC",
-        "Feeding the penguin",
-        "Counting packages so you don't have to",
-        "Reticulating dependencies",
-        "Translating x86 into something an iPad understands",
-        "Warming up the imaginary fans",
-        "Telling Steam this is a desktop, don't let it find out",
-        "The penguin is putting its shoes on",
-        "Making sudo feel at home",
-        "Turning a tablet into a battlestation",
-        "Loading the loading screen",
-        "Spinning politely",
-        "Untangling cables that don't exist",
-        "Checking under the couch for lost packets",
-        "Reminding the CPU it's very capable",
-        "Bribing the scheduler with snacks",
+        // Useful
+        "Steam is in the top bar, the first time it downloads Valve's ARM64 client",
+        "With a keyboard, Cmd Space searches your apps",
+        "With a keyboard, Cmd Return opens a terminal",
+        "With a mouse or trackpad, right click the desktop for every app",
+        "Memory, cores, disk size and resolution are in Settings on the home screen",
+        "The speedometer button shows FPS, CPU and memory",
+        "The login is gamer and the password is gamer, change it with passwd",
+        "Add mangohud %command% to a game's launch options in Steam to see its FPS",
+        "sudo dnf install gets you almost any Linux app",
+        "Something broke? Share the log from the home screen",
+        "More memory helps Steam a lot, if your device can spare it",
+        "The disk only takes up the space Fedora actually fills",
+        // Not useful
+        "It has not crashed",
+        "Staring at the spinner does not make it faster",
+        "The penguin is doing its best",
+        "Great time to grab a snack",
+        "Yes, this is really Linux on your iPad",
+        "Shaking your iPad will not help",
+        "Nobody tell Apple",
+        "The spinner speeds up when it gets excited",
+        "Turning it off and on again also works on penguins",
+        "This is a loading screen, it loads things",
     ]
 }
