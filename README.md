@@ -10,8 +10,13 @@ it's still early so here's where it actually is right now
 
 - fedora 45 boots in the app with internet and sudo
 - the x86 engine (fex, wine and dxmt) passes all its tests on ipad
-- on the first start fedora sets up a desktop (labwc) with gpu acceleration through virgl, everything comes straight from fedora
-- steam isn't working yet, that's next
+- on the first start fedora sets up a full desktop (labwc) with gpu acceleration through virgl, everything comes straight from fedora
+- the desktop runs at 60 fps on an ipad 10th gen
+- there's a top bar with apps, steam, files and a terminal, right click the desktop for every app
+- fex is installed so x86 stuff can run, mangohud and gamemode are there for games
+- you can pick how much ram, how many cpu cores, how big the disk is and the resolution, plus extra qemu arguments in expert mode
+- steam is set up but hasn't been tested yet, that's next
+- updates to the desktop install themselves on the next boot and keep your files
 
 ## What you need
 
