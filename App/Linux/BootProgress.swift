@@ -1,0 +1,105 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+import Foundation
+
+/// What the loading screen shows, worked out from the VM's serial log.
+struct BootStatus: Equatable {
+    var title = "Starting"
+    var detail: String?
+    var fraction: Double?
+    var ready = false
+    var failed = false
+}
+
+/// Follows the markers printed by the guest services in Resources/Guest/credentials.json
+/// (Scripts/make-credentials.py) and dnf's progress lines.
+final class BootTracker {
+    private(set) var status = BootStatus()
+    private var partial = ""
+    private var setup = false
+    private var installing = false
+    private static let counter = try! NSRegularExpression(pattern: #"\[\s*(\d+)/(\d+)\]\s+(\S+)"#)
+
+    /// Feeds raw log text; returns the new status when it changed.
+    func feed(_ text: String) -> BootStatus? {
+        let before = status
+        partial += text
+        var lines = partial.components(separatedBy: "\n")
+        partial = lines.removeLast()
+        if partial.count > 4096 { partial = String(partial.suffix(1024)) }
+        // dnf redraws progress lines without a newline; look at the unfinished line too.
+        for line in lines + [partial] { read(line) }
+        return status == before ? nil : status
+    }
+
+    private func read(_ line: String) {
+        if line.contains("Linux version") {
+            status = BootStatus(title: "Starting Linux"); setup = false; installing = false
+        } else if line.contains("ITUX-GREW") {
+            status.detail = "Making room on the disk"
+        } else if line.contains("== setting up the iTux desktop") {
+            setup = true; status = BootStatus(title: "Setting up the desktop", detail: "First start only, this takes a while")
+        } else if line.contains("== updating the iTux desktop") {
+            setup = true; status = BootStatus(title: "Updating the desktop", detail: "Getting the newest iTux bits")
+        } else if line.contains("== waiting for the network") {
+            status.detail = "Connecting to the internet"; status.fraction = nil
+        } else if line.contains("== downloading and installing packages") {
+            status.detail = "Getting the package list from Fedora"; status.fraction = nil
+        } else if line.contains("Running transaction") {
+            installing = true
+        } else if setup, let (n, total, verb) = count(in: line) {
+            if verb == nil && installing { return }
+            status.detail = verb == nil ? "Downloading packages, \(n) of \(total)" : "Installing packages, \(n) of \(total)"
+            status.fraction = Double(n) / Double(max(total, 1))
+        } else if line.contains("== adding the iTux files") {
+            status.detail = "Adding the iTux files"; status.fraction = nil
+        } else if line.contains("== done, restarting into the desktop") {
+            status = BootStatus(title: "Restarting", detail: "Into the desktop this time"); setup = false
+        } else if line.contains("== done, starting the desktop") {
+            status = BootStatus(title: "Starting the desktop"); setup = false
+        } else if line.contains("will try again next boot"), let r = line.range(of: "== ") {
+            status = BootStatus(title: "Setup couldn't finish", detail: String(line[r.upperBound...]).capitalizedFirst, failed: true)
+        } else if !setup && (line.contains("ITUX-BOOTED") || line.contains("Reached target graphical")) {
+            status = BootStatus(title: "Starting the desktop")
+        } else if line.contains("ITUX-DESKTOP") && (line.contains("labwc") || !setup) {
+            status.ready = true
+        }
+    }
+
+    /// "[ 74/218] Installing foo" → (74, 218, "Installing"); "[ 40/211] foo 100% |" → (40, 211, nil)
+    private func count(in line: String) -> (Int, Int, String?)? {
+        let ns = line as NSString
+        guard let m = Self.counter.firstMatch(in: line, range: NSRange(location: 0, length: ns.length)),
+              let n = Int(ns.substring(with: m.range(at: 1))), let t = Int(ns.substring(with: m.range(at: 2))) else { return nil }
+        let word = ns.substring(with: m.range(at: 3))
+        return (n, t, ["Installing", "Upgrading", "Reinstalling", "Running"].contains(word) ? word : nil)
+    }
+}
+
+private extension String {
+    var capitalizedFirst: String { prefix(1).uppercased() + dropFirst() }
+}
+
+enum LoadingQuotes {
+    static let all = [
+        "Teaching a penguin to use a touchscreen",
+        "Asking Fedora nicely to share the iPad",
+        "Downloading more RAM (not really)",
+        "Convincing the kernel it lives in a real computer",
+        "Your iPad called, it wants to be a PC",
+        "Feeding the penguin",
+        "Counting packages so you don't have to",
+        "Reticulating dependencies",
+        "Translating x86 into something an iPad understands",
+        "Warming up the imaginary fans",
+        "Telling Steam this is a desktop, don't let it find out",
+        "The penguin is putting its shoes on",
+        "Making sudo feel at home",
+        "Turning a tablet into a battlestation",
+        "Loading the loading screen",
+        "Spinning politely",
+        "Untangling cables that don't exist",
+        "Checking under the couch for lost packets",
+        "Reminding the CPU it's very capable",
+        "Bribing the scheduler with snacks",
+    ]
+}
