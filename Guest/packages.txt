@@ -24,6 +24,8 @@ wireplumber
 pipewire-pulseaudio
 NetworkManager
 # Steam (ARM64 client is fetched from Valve on first start)
+tar
+gzip
 unzip
 xz
 libvpx

@@ -1,11 +1,19 @@
 #!/bin/bash
-# Runs once, inside the image, while it is built.
+# Runs once inside the guest: from Guest/build-image.sh, or from itux-setup on first boot.
 set -euo pipefail
-id gamer >/dev/null 2>&1 || useradd -m -G wheel,video,audio,input,render gamer
+id gamer >/dev/null 2>&1 || useradd -m gamer
+usermod -aG wheel,video,audio,input,render gamer
 echo gamer:gamer | chpasswd
 echo 'gamer ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/itux; chmod 440 /etc/sudoers.d/itux
 cp -an /etc/skel/.config /home/gamer/; chown -R gamer:gamer /home/gamer
 systemctl enable greetd.service
 systemctl set-default graphical.target
-systemctl disable initial-setup.service plymouth-start.service NetworkManager-wait-online.service 2>/dev/null || true
-systemctl mask initial-setup.service flatpak-add-fedora-repos.service 2>/dev/null || true
+# On a running system (first-boot setup) initial-setup may already be queued: masking it then shows a failure,
+# and the app's settings keep it from running anyway. In the image build nothing is running.
+if [ -d /run/systemd/system ]; then
+  systemctl disable plymouth-start.service NetworkManager-wait-online.service 2>/dev/null || true
+  systemctl mask flatpak-add-fedora-repos.service 2>/dev/null || true
+else
+  systemctl disable initial-setup.service plymouth-start.service NetworkManager-wait-online.service 2>/dev/null || true
+  systemctl mask initial-setup.service flatpak-add-fedora-repos.service 2>/dev/null || true
+fi
