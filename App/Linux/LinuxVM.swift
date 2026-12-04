@@ -35,6 +35,8 @@ final class LinuxVM: NSObject, ObservableObject, URLSessionDownloadDelegate {
     @Published private(set) var console = ""
     @Published private(set) var stats = ""
     @Published private(set) var boot = BootStatus()
+    /// The screen size Fedora was started with: touches are sent in these coordinates.
+    private(set) var displaySize = (1280, 720)
     let frames = FrameStore()
 
     private static let files = FileManager.default
@@ -165,6 +167,7 @@ final class LinuxVM: NSObject, ObservableObject, URLSessionDownloadDelegate {
         if diskSize < UInt64(settings.diskGB) << 30 { _ = truncate(disk.path, off_t(UInt64(settings.diskGB) << 30)) }
         let memory = ProcessInfo.processInfo.physicalMemory >> 20
         let (width, height) = settings.display.size
+        displaySize = (width, height)
         var config: [String: Any] = [
             "efi_code": firmware, "efi_vars": vars.path, "disk": disk.path,
             "ram_mb": settings.memoryMB, "ram_reserve_mb": 900, "cpus": settings.cores,

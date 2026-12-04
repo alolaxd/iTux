@@ -89,8 +89,9 @@ final class LinuxScreen: UIView, UIKeyInput {
             if action == Int32(ITUXVM_TOUCH_UP) { LinuxVM.shared.touch(x: 0, y: 0, action: Int32(ITUXVM_TOUCH_CANCEL)) }
             return
         }
-        // The engine expects the configured size, which the guest can change.
-        LinuxVM.shared.touch(x: x * 1280 / max(1, size.0), y: y * 720 / max(1, size.1), action: action)
+        // The engine expects the size Fedora was started with; the guest's current mode can differ.
+        let (w, h) = LinuxVM.shared.displaySize
+        LinuxVM.shared.touch(x: x * w / max(1, size.0), y: y * h / max(1, size.1), action: action)
     }
     override func touchesBegan(_ ts: Set<UITouch>, with e: UIEvent?) { touch = ts.first; if let touch { send(touch, Int32(ITUXVM_TOUCH_DOWN)) } }
     override func touchesMoved(_ ts: Set<UITouch>, with e: UIEvent?) { if let touch, ts.contains(touch) { send(touch, Int32(ITUXVM_TOUCH_MOVE)) } }
