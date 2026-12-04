@@ -1,0 +1,63 @@
+<p align="center"><img src=".github/logo.png" width="160" alt="iTux logo"></p>
+
+<h1 align="center">iTux</h1>
+
+<p align="center">real linux on your iphone and ipad, no jailbreak</p>
+
+itux runs a full fedora linux vm right on your device with qemu and jit from stikdebug, the end goal is a proper gaming setup with steam and real games running on it
+
+it's still early so here's where it actually is right now
+
+- fedora 45 boots in the app and you get a real shell with internet and sudo
+- the x86 engine (fex, wine and dxmt) passes all its tests on ipad
+- the desktop (labwc) with gpu acceleration through virgl works in my mac test runs but isn't in the app yet
+- steam isn't working yet, that's next
+
+## what you need
+
+- ipad 10th gen or newer, or iphone 13 or newer
+- a way to sideload, sidestore or altstore or sideloadly all work
+- stikdebug to turn on jit, the vm won't start without it
+- a few gb free to start, the disk only takes up space as fedora fills it
+
+## installing
+
+1) grab the [ipa](ipa/iTux.ipa) and sideload it
+2) open itux and turn on jit with stikdebug
+3) tap download, it pulls the official fedora 45 minimal image straight from fedora, checks it and unpacks it
+4) hit start
+
+the login is `gamer` with the password `gamer`, change it with `passwd` once you're in
+
+if you already have the fedora minimal raw xz image you can drop it into the itux folder in the files app and it'll use that instead of downloading
+
+## building it yourself
+
+you need a mac with xcode, and docker desktop if you want to build the guest image too
+
+```sh
+git clone --recursive https://github.com/alolaxd/iTux
+cd iTux
+Scripts/build-vm.sh ios                  # qemu for ios
+Scripts/build-angle.sh --platform=device # angle for the gpu side
+Scripts/build-guest.sh                   # the fedora desktop image
+Scripts/build-ipa.sh                     # the app itself
+```
+
+## credits
+
+itux stands on a lot of other people's work
+
+- [qemu](https://www.qemu.org)
+- [utm](https://github.com/utmapp/UTM), the virglrenderer and libepoxy forks come from there
+- [fex-emu](https://github.com/FEX-Emu/FEX)
+- [wine](https://www.winehq.org)
+- [dxmt](https://github.com/3Shain/dxmt)
+- [fedora](https://fedoraproject.org)
+- the arm64 steam launcher is based on the one from [rocknix](https://github.com/ROCKNIX/distribution)
+
+itux isn't affiliated with apple, valve or fedora
+
+## license
+
+gpl v2 or later, see [LICENSE](LICENSE)
