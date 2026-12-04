@@ -34,6 +34,7 @@ final class LinuxVM: NSObject, ObservableObject, URLSessionDownloadDelegate {
     @Published private(set) var error: String?
     @Published private(set) var console = ""
     @Published private(set) var stats = ""
+    @Published private(set) var boot = BootStatus()
     let frames = FrameStore()
 
     private static let files = FileManager.default
@@ -42,7 +43,9 @@ final class LinuxVM: NSObject, ObservableObject, URLSessionDownloadDelegate {
     private let disk = folder.appendingPathComponent("disk.raw")
     private let vars = folder.appendingPathComponent("vars.fd")
     private let archive = folder.appendingPathComponent("image.xz")
-    private let logURL = documents.appendingPathComponent("fedora-log.txt")
+    let logURL = documents.appendingPathComponent("fedora-log.txt")
+    private let tracker = BootTracker()
+    private let audio = AudioBridge()
     private var id: Int32 = -1
     private var task: URLSessionDownloadTask?
     private var resume: Data?
@@ -84,6 +87,12 @@ final class LinuxVM: NSObject, ObservableObject, URLSessionDownloadDelegate {
     func importImage() {
         guard state == .noImage, let url = importable else { return }
         prepare(url, verify: false, delete: false)
+    }
+
+    /// The disk file's size, and how much of it Fedora has written (it is sparse).
+    var diskSize: UInt64 { (try? Self.files.attributesOfItem(atPath: disk.path)[.size] as? UInt64) ?? 0 }
+    var diskUsed: UInt64 {
+        UInt64((try? disk.resourceValues(forKeys: [.totalFileAllocatedSizeKey]).totalFileAllocatedSize) ?? 0)
     }
 
     func deleteDisk() {
@@ -151,14 +160,19 @@ final class LinuxVM: NSObject, ObservableObject, URLSessionDownloadDelegate {
             return
         }
         if !Self.files.fileExists(atPath: vars.path) { Self.files.createFile(atPath: vars.path, contents: nil) }
+        let settings = VMSettings.shared
+        // A bigger disk only needs a bigger (sparse) file: Fedora grows into it on boot.
+        if diskSize < UInt64(settings.diskGB) << 30 { _ = truncate(disk.path, off_t(UInt64(settings.diskGB) << 30)) }
         let memory = ProcessInfo.processInfo.physicalMemory >> 20
-        let config: [String: Any] = [
+        let (width, height) = settings.display.size
+        var config: [String: Any] = [
             "efi_code": firmware, "efi_vars": vars.path, "disk": disk.path,
-            "ram_mb": memory < 5000 ? 1536 : memory < 7000 ? 2560 : 4096, "ram_reserve_mb": 900,
-            "cpus": max(2, min(4, ProcessInfo.processInfo.activeProcessorCount - 2)),
-            "gpu": "virgl", "display_width": 1280, "display_height": 720,
+            "ram_mb": settings.memoryMB, "ram_reserve_mb": 900, "cpus": settings.cores,
+            "gpu": "virgl", "display_width": width, "display_height": height,
             "network": true, "touch_device": "pointer", "credentials": credentials,
         ]
+        if settings.sound { config["audio"] = true; config["sound_device"] = "virtio" }
+        if !settings.arguments.isEmpty { config["extra_args"] = settings.arguments }
         guard let json = try? JSONSerialization.data(withJSONObject: config) else { return }
         id = ituxvm_vm_create(String(decoding: json, as: UTF8.self))
         guard id >= 0 else { error = String(cString: ituxvm_error()); return }
@@ -178,6 +192,7 @@ final class LinuxVM: NSObject, ObservableObject, URLSessionDownloadDelegate {
             let vm = Unmanaged<LinuxVM>.fromOpaque(ctx).takeUnretainedValue()
             vm.record("\nVM exited with \(status)\n")
             DispatchQueue.main.async {
+                vm.audio.stop()
                 vm.state = .stopped
                 vm.error = status == 0 ? nil : "The VM stopped with code \(status)."
             }
@@ -190,6 +205,7 @@ final class LinuxVM: NSObject, ObservableObject, URLSessionDownloadDelegate {
         started = Date()
         guard ituxvm_vm_start(id, &calls) == 0 else { error = "The VM did not start."; return }
         itux_crashlog_stage("fedora")
+        if settings.sound { audio.start() }
         state = .running
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.tick() }
     }
@@ -212,6 +228,7 @@ final class LinuxVM: NSObject, ObservableObject, URLSessionDownloadDelegate {
             try? self.log?.write(contentsOf: Data(text.utf8))
             let plain = text.replacingOccurrences(of: "\u{1b}\\][^\u{7}\u{1b}]*(\u{7}|\u{1b}\\\\)|\u{1b}[\\[(][0-9;?!]*[a-zA-Z]|\r", with: "", options: .regularExpression)
             self.console = String((self.console + plain).suffix(20_000))
+            if let status = self.tracker.feed(plain) { self.boot = status }
         }
     }
 }
