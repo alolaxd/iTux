@@ -22,7 +22,7 @@ it's still early so here's where it actually is right now
 
 ## installing
 
-1) grab the ipa from [releases](https://github.com/alolaxd/iTux/releases/latest) and sideload it
+1) grab the ipa from [releases](https://github.com/alolaxd/iTux/releases) and sideload it
 2) open itux and turn on jit with stikdebug
 3) tap download, fedora downloads inside the app itself straight from fedora's servers, it checks and unpacks it for you so there's nothing else to grab
 4) hit start, the first start sets up the desktop and takes 5 to 20 minutes, after that it's about a minute
