@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import Foundation
+import UIKit
 
 /// What the loading screen shows, worked out from the VM's serial log.
 struct BootStatus: Equatable {
@@ -80,6 +81,8 @@ private extension String {
 }
 
 enum LoadingTips {
+    /// "iPad" or "iPhone"
+    private static let device = UIDevice.current.model
     static let all = [
         // Useful
         "Steam is in the top bar, the first time it downloads Valve's ARM64 client",
@@ -99,8 +102,8 @@ enum LoadingTips {
         "Staring at the spinner does not make it faster",
         "The penguin is doing its best",
         "Great time to grab a snack",
-        "Yes, this is really Linux on your iPad",
-        "Shaking your iPad will not help",
+        "Yes, this is really Linux on your \(device)",
+        "Shaking your \(device) will not help",
         "Nobody tell Apple",
         "The spinner speeds up when it gets excited",
         "Turning it off and on again also works on penguins",
