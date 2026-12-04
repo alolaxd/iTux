@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
+  <rect width="1024" height="1024" fill="#8fd3e8"/>
+  <!-- feet -->
+  <path d="M236 900 C190 850 270 800 350 822 C430 840 450 900 400 930 C340 950 270 940 236 900 Z" fill="#f6a821"/>
+  <path d="M788 900 C834 850 754 800 674 822 C594 840 574 900 624 930 C684 950 754 940 788 900 Z" fill="#f6a821"/>
+  <!-- left flipper -->
+  <path d="M300 440 C210 500 150 620 160 720 C166 770 220 760 246 716 L340 560 Z" fill="#16181d"/>
+  <!-- body and head -->
+  <path d="M512 88 C392 88 334 178 338 288 C340 350 316 400 282 462 C236 546 214 640 222 720 C234 846 350 906 512 906 C674 906 790 846 802 720 C810 640 788 546 742 462 C708 400 684 350 686 288 C690 178 632 88 512 88 Z" fill="#16181d"/>
+  <!-- belly -->
+  <path d="M512 400 C430 400 384 440 350 520 C316 600 300 680 318 750 C338 826 416 860 512 860 C608 860 686 826 706 750 C724 680 708 600 674 520 C640 440 594 400 512 400 Z" fill="#ffffff"/>
+  <!-- eyes -->
+  <ellipse cx="452" cy="236" rx="52" ry="66" fill="#ffffff"/>
+  <ellipse cx="572" cy="236" rx="52" ry="66" fill="#ffffff"/>
+  <circle cx="470" cy="250" r="25" fill="#16181d"/>
+  <circle cx="554" cy="250" r="25" fill="#16181d"/>
+  <!-- beak -->
+  <path d="M512 280 C566 280 616 316 616 344 C616 376 560 408 512 408 C464 408 408 376 408 344 C408 316 458 280 512 280 Z" fill="#f6a821"/>
+  <path d="M424 350 C470 374 554 374 600 350" fill="none" stroke="#b86f0c" stroke-width="12" stroke-linecap="round"/>
+  <!-- right flipper, behind the phone -->
+  <path d="M724 440 C814 500 874 610 866 712 C860 776 806 802 748 792 L690 560 Z" fill="#16181d"/>
+  <!-- phone, seen from the back -->
+  <g transform="translate(-34 0) rotate(8 640 640)">
+    <rect x="510" y="430" width="250" height="430" rx="46" fill="#2b2f38"/>
+    <rect x="522" y="442" width="226" height="406" rx="36" fill="#c9ced8"/>
+    <rect x="538" y="458" width="96" height="96" rx="26" fill="#aeb5c2"/>
+    <circle cx="564" cy="484" r="17" fill="#2b2f38"/>
+    <circle cx="608" cy="528" r="17" fill="#2b2f38"/>
+    <!-- pear -->
+    <path d="M635 596 C607 596 600 622 595 646 C590 668 566 684 566 722 C566 762 598 786 635 786 C672 786 704 762 704 722 C704 684 680 668 675 646 C670 622 663 596 635 596 Z" fill="#2b2f38"/>
+    <path d="M635 598 C634 584 638 574 646 564" fill="none" stroke="#2b2f38" stroke-width="11" stroke-linecap="round"/>
+    <path d="M648 584 C652 562 674 552 696 556 C692 578 672 592 648 584 Z" fill="#2b2f38"/>
+  </g>
+  <!-- hand gripping the phone's edge -->
+  <path d="M800 690 C770 664 728 668 704 690 C682 712 690 742 716 744 C696 758 700 786 726 790 C760 798 800 790 820 770 Z" fill="#16181d"/>
+</svg>

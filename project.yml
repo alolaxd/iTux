@@ -1,0 +1,53 @@
+# Regenerate with: xcodegen generate
+name: iTux
+options:
+  deploymentTarget:
+    iOS: "16.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    ARCHS: arm64
+    SUPPORTED_PLATFORMS: iphoneos
+targets:
+  iTux:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+      - path: Frameworks/iTuxJIT/src/iTuxJIT.c
+      - path: Resources/Assets.xcassets
+      - path: Resources/Guest/credentials.json
+        buildPhase: resources
+      - path: Resources/Guest/keymaps.json
+        buildPhase: resources
+      - path: build/vm-device/edk2-aarch64-code.fd
+        buildPhase: resources
+        optional: true
+      - path: build/app-ios/kernels.elf
+        buildPhase: resources
+        optional: true
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: iTux
+        CFBundleShortVersionString: "0.1"
+        CFBundleVersion: "1"
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        LSApplicationQueriesSchemes: [stikdebug, stikjit]
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.itux.iTux
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SWIFT_OBJC_BRIDGING_HEADER: App/iTux-Bridging-Header.h
+        HEADER_SEARCH_PATHS: $(SRCROOT)/Frameworks/iTuxJIT/include $(SRCROOT)/Engine/vm
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        LIBRARY_SEARCH_PATHS: $(SRCROOT)/build/app-ios
+        OTHER_LDFLAGS: -lengine -lc++ -Wl,-u,_itux_ios_probe -Wl,-u,_itux_create_metal_layer -Wl,-u,_itux_release_metal_layer -Wl,-u,_itux_port_register -Wl,-u,_itux_port_find -Wl,-exported_symbol,_itux_create_metal_layer -Wl,-exported_symbol,_itux_release_metal_layer -Wl,-exported_symbol,_itux_port_register -Wl,-exported_symbol,_itux_port_find -Wl,-exported_symbol,_wine_main_preload_info -framework Metal -framework QuartzCore -Wl,-u,_wine_main_preload_info
+        LD_RUNPATH_SEARCH_PATHS: "@executable_path/Frameworks"
+        ENABLE_USER_SCRIPT_SANDBOXING: YES
