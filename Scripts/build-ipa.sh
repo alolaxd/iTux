@@ -44,6 +44,8 @@ plutil -replace iTuxBuild -string "$(date -u +%m%d-%H%M)" "$O/Payload/iTux.app/I
 A="$O/Payload/iTux.app"; mkdir -p "$A/Frameworks"
 cp build/wine-ios/lib/*.dylib "$A/Frameworks/"; cp -R build/wine-root "$A/wine-root"; cp build/wintest.exe build/gfxtest.exe "$A/"
 cp -R build/vm-device/QEMU.framework "$A/Frameworks/"; rm -rf "$A/Frameworks/QEMU.framework/Headers"
+# ANGLE (OpenGL ES on Metal) for the VirGL display; QEMU's libepoxy finds it through @executable_path/Frameworks.
+for f in EGL GLESv2; do cp -R build/angle-device/$f.framework "$A/Frameworks/"; rm -rf "$A/Frameworks/$f.framework/Headers"; codesign -f -s - "$A/Frameworks/$f.framework" 2>/dev/null; done
 codesign -f -s - "$A/Frameworks/QEMU.framework" 2>/dev/null
 for f in "$A"/Frameworks/*.dylib; do codesign -f -s - "$f" 2>/dev/null; done
 codesign -f -s - --entitlements iTux.entitlements "$O/Payload/iTux.app"
@@ -56,7 +58,7 @@ grep -q '^Signature=adhoc' <<<"$SIG" && grep -q '^TeamIdentifier=not set' <<<"$S
 [ ! -e "$APP/embedded.mobileprovision" ] || fail "contains a provisioning profile"
 TEAMS="$(security find-identity -v -p codesigning 2>/dev/null | grep -oE '\([A-Z0-9]{10}\)' | tr -d '()' | sort -u; security find-certificate -a -c 'Apple Development' -p 2>/dev/null | openssl x509 -noout -subject 2>/dev/null | grep -oE 'OU ?= ?[A-Z0-9]{10}' | grep -oE '[A-Z0-9]{10}$' || true)"
 python3 -I Scripts/check-private.py "$APP" $TEAMS || fail "personal data found, or the check did not run"
-echo "clean: ad-hoc signature, memory entitlements only, no personal data found"
+echo "clean: ad-hoc signature, memory and debugging entitlements only, no personal data found"
 rm -f build/iTux.ipa "$O/iTux.ipa"; rm -rf "$O/unzip"; (cd "$O" && zip -qryX "$O/iTux.ipa" Payload)
 unzip -q "$O/iTux.ipa" -d "$O/unzip"; python3 -I Scripts/check-private.py "$O/unzip" $TEAMS || { rm -f "$O/iTux.ipa"; fail "personal data in the IPA"; }
 rm -rf "$O/unzip"; mv "$O/iTux.ipa" build/iTux.ipa

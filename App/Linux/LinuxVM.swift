@@ -156,7 +156,7 @@ final class LinuxVM: NSObject, ObservableObject, URLSessionDownloadDelegate {
             "efi_code": firmware, "efi_vars": vars.path, "disk": disk.path,
             "ram_mb": memory < 5000 ? 1536 : memory < 7000 ? 2560 : 4096, "ram_reserve_mb": 900,
             "cpus": max(2, min(4, ProcessInfo.processInfo.activeProcessorCount - 2)),
-            "gpu": "2d", "display_width": 1280, "display_height": 720,
+            "gpu": "virgl", "display_width": 1280, "display_height": 720,
             "network": true, "touch_device": "pointer", "credentials": credentials,
         ]
         guard let json = try? JSONSerialization.data(withJSONObject: config) else { return }
